@@ -534,20 +534,33 @@ end
 
 function ShipView.init()
 	local world = workspace:WaitForChild("World")
-	local function scan(ship: Instance)
-		for _, d in ship:GetDescendants() do
-			if d:IsA("BasePart") and d:GetAttribute("NestIndex") then
+	-- (a ship grows: sections with nests, egg mats and prompts arrive later, so new ones are picked up too)
+	local function take(ship: Instance, d: Instance)
+		if d:IsA("BasePart") and d:GetAttribute("NestIndex") then
+			if not slots[d] then
 				watch(d, "nest")
-			elseif d:IsA("BasePart") and d:GetAttribute("PedestalIndex") then
+			end
+		elseif d:IsA("BasePart") and d:GetAttribute("PedestalIndex") then
+			if not slots[d] then
 				watch(d, "ped")
-			elseif d:IsA("BasePart") and d.Name == "ShipGate" then
-				gates[ship:GetAttribute("ShipIndex") :: number] = d
-			elseif d:IsA("ProximityPrompt") then
-				local idx = ship:GetAttribute("ShipIndex") :: number
-				ShipView.prompts[idx] = ShipView.prompts[idx] or {}
+			end
+		elseif d:IsA("BasePart") and d.Name == "ShipGate" then
+			gates[ship:GetAttribute("ShipIndex") :: number] = d
+		elseif d:IsA("ProximityPrompt") then
+			local idx = ship:GetAttribute("ShipIndex") :: number
+			ShipView.prompts[idx] = ShipView.prompts[idx] or {}
+			if not table.find(ShipView.prompts[idx], d) then
 				table.insert(ShipView.prompts[idx], d)
 			end
 		end
+	end
+	local function scan(ship: Instance)
+		for _, d in ship:GetDescendants() do
+			take(ship, d)
+		end
+		ship.DescendantAdded:Connect(function(d)
+			task.defer(take, ship, d)
+		end)
 	end
 	local function onChild(ship: Instance)
 		if ship:GetAttribute("ShipIndex") then

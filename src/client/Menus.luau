@@ -894,6 +894,10 @@ function Menus.sell()
 				if monster then add(monster, nest.uid, if table.find(snap.team, nest.uid) then "On your team" else "Nest " .. i) end
 			end
 		end
+		-- most expensive first
+		table.sort(sales, function(a, b)
+			return a.price > b.price
+		end)
 		local blocked = if snap.tutorial < Config.TUTORIAL_DONE then "Finish the tutorial first" elseif snap.inBattle then "Wait for the battle to end" else nil
 		local signature = { tab, blocked or "" }
 		for _, sale in sales do table.insert(signature, sale.id .. sale.detail .. sale.price .. ":" .. sale.pickup) end
