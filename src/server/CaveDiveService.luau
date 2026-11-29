@@ -21,7 +21,7 @@ local remote: RemoteEvent
 type Run = {
 	origin: Vector3, input: Vector2, course: { Dive.Section }, race: Dive.Run,
 	started: number, lastInput: number, lastPacket: number, lastBoost: number,
-	root: BasePart, hum: Humanoid, back: CFrame, anchored: boolean, autoRotate: boolean,
+	root: BasePart, hum: Humanoid, back: CFrame, anchored: boolean, autoRotate: boolean, lastBody: number?,
 	finishAt: number?, held: boolean?, reward: string?,
 }
 local runs: { [Player]: Run } = {}
@@ -171,19 +171,17 @@ local function update(player: Player, run: Run, now: number, dt: number)
 	if run.finishAt then
 		if now >= run.finishAt then
 			close(player, "cleared")
-		else
-			run.root.CFrame = Dive.diverFrame(run.root.Position, now - run.started, Vector2.zero, now - (run.finishAt - Dive.REVEAL))
 		end
 		return
 	end
+	-- (the diver's body is drawn by its own client every frame: the server only runs the race. Writing
+	-- the anchored root here too fought the client's smooth movement and made steering choppy.)
 	local elapsed = now - run.started
 	if elapsed < Dive.ENTRY then
-		run.root.CFrame = Dive.diverFrame(Dive.entryPosition(run.origin, elapsed), elapsed, Vector2.zero)
 		return
 	end
 	local race = run.race
 	if now < race.goAt then
-		run.root.CFrame = Dive.diverFrame(run.origin, elapsed, Vector2.zero)
 		return
 	end
 	if now >= race.deadline then close(player, "oxygen") return end
@@ -196,7 +194,11 @@ local function update(player: Player, run: Run, now: number, dt: number)
 	if race.along >= Dive.LENGTH and race.offset.Magnitude > 0.1 then
 		race.offset = Vector2.zero
 	end
-	run.root.CFrame = Dive.diverFrame(Dive.pos(run.origin, race.along, race.offset), elapsed, race.steering)
+	-- other players see the diver too: move the body a few times a second only (the owner draws it smoothly)
+	if now - (run.lastBody or 0) >= 0.25 then
+		run.lastBody = now
+		run.root.CFrame = Dive.diverFrame(Dive.pos(run.origin, race.along, race.offset), elapsed, race.steering)
+	end
 	if now >= race.deadline then close(player, "oxygen") return end
 	if race.along >= Dive.LENGTH then reward(player, run, now) return end
 	if bumped or now - run.lastPacket >= 0.075 then

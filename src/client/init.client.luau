@@ -63,6 +63,7 @@ require(script.MissionView).init(screen)
 require(script.InviteTask).init(screen) -- daily "invite a friend" pop-up after 5 minutes
 require(script.RodSkip).init(screen) -- pay coins to shorten a rod cooldown, next to the rod
 require(script.ShipUpgrade).init(screen) -- "Upgrade your ship!" the moment you can afford the next stage
+require(script.CaveInvite).init(screen) -- until you've tried Cave Rush: an invite that flies you there
 require(script.SwimTimer).init(screen)
 require(script.CrateView).init(screen)
 local CannonView = require(script.CannonView)

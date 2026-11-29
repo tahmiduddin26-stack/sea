@@ -452,10 +452,11 @@ function ExtrasService.claimDaily(player: Player): (boolean, string?)
 	if os.time() < Config.EVENT.endsAt then
 		data.shells += 25
 	end
-	-- every daily chest holds a spell card too (boss-quality odds)
+	-- every daily chest holds a spell card too (boss-quality odds), and an egg when a nest is free
 	ExtrasService.giveSpell(player, "boss")
+	local egg = Config.EGG_SOURCES.dailyEgg and ExtrasService.giveRandomEgg(player, nil, 1, 2)
 	DataService.changed(player)
-	return true, "Day " .. data.dailyStreak .. ": +" .. pearls .. " pearls and a spell card!"
+	return true, "Day " .. data.dailyStreak .. ": +" .. pearls .. " pearls, a spell card" .. (if egg then " and a 2-star egg!" else "!")
 end
 
 -- Daily "Invite a friend": once per UTC day, sending an invite gives x2 coins and x2 luck for ten minutes

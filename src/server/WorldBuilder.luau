@@ -924,6 +924,32 @@ local function buildHub(world: Folder)
 		end
 		box(cave, f, Vector3.new(7.5, 0.15, 4), Vector3.new(0, 0.65, -2.9), Color3.fromRGB(23, 137, 176), Enum.Material.Glass)
 		vendorTag(cave, f, "Cave Rush", "Swim for a rare egg", glow, 8, "CaveDivePrompt", "Open").MaxDistance = 110
+		-- make it impossible to miss: a tall glowing beacon over the cave and a big sign you can read from
+		-- your ship ("WIN A RARE EGG!")
+		do
+			local beam = box(cave, f, Vector3.new(2.2, 60, 2.2), Vector3.new(0, 36, -1), glow, Enum.Material.Neon, { CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.45, Name = "CaveBeacon" })
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Brightness = glow, 40, 2
+			light.Parent = beam
+			local orb = box(cave, f, Vector3.new(5, 5, 5), Vector3.new(0, 68, -1), glow, Enum.Material.Neon, { CanCollide = false, CanQuery = false, CastShadow = false, Name = "CaveOrb" })
+			orb.Shape = Enum.PartType.Ball
+			local big = label(orb, "CAVE RUSH", UDim2.fromOffset(420, 80), Vector3.new(0, 7, 0), glow)
+			big.MaxDistance = 900
+			big.Name = "CaveBigSign"
+			local sub = Instance.new("TextLabel")
+			sub.BackgroundTransparency = 1
+			sub.Size = UDim2.fromScale(1, 0.55)
+			sub.Position = UDim2.fromScale(0, 1)
+			sub.Font = Enum.Font.FredokaOne
+			sub.TextScaled = true
+			sub.Text = "WIN A RARE EGG!"
+			sub.TextColor3 = Color3.fromRGB(255, 220, 80)
+			sub.Parent = big
+			local st = Instance.new("UIStroke")
+			st.Thickness = 3
+			st.Color = Color3.fromRGB(16, 22, 44)
+			st.Parent = sub
+		end
 		Npc.build(cave, f * CFrame.new(-4.2, 0.65, 0) * CFrame.Angles(0, math.pi, 0), { name = "Dive Guide", anim = "wave", shirt = Color3.fromRGB(22, 114, 142), hat = "cap", hatColor = glow }, 12)
 	end
 

@@ -152,6 +152,13 @@ local function reward(player: Player, k: any)
 	DataService.changed(player)
 	Analytics.tag(player, "Gameplay", "LiveCrate_" .. k.id)
 	local text = k.name .. "! +" .. Format.abbrev(coins) .. " coins" .. (if k.pearls > 0 then " and +" .. k.pearls .. " pearls" else "")
+	-- the best crates (the ones that pay pearls) sometimes hold an egg too
+	if k.pearls > 0 and math.random() < Config.EGG_SOURCES.crateEgg then
+		local ExtrasService = require(script.Parent.ExtrasService) :: any -- (lazy: avoids a require loop)
+		if ExtrasService.giveRandomEgg(player, nil, 0, 1) then
+			text ..= " and an EGG!"
+		end
+	end
 	Remotes.event("Toast"):FireClient(player, text, Color3.fromRGB(255, 205, 60))
 end
 

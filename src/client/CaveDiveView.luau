@@ -73,14 +73,18 @@ function View.open()
 	button = UI.button({ Text = "Start Dive", Size = UDim2.new(1, -68, 0, 57), Position = UDim2.new(0, 34, 1, -69), Color = C.Kelp, Parent = body }, function()
 		if busy then return end
 		local claim = State.snapshot and State.snapshot.caveEgg ~= nil
-		if not claim and remaining() > 0 then return end
+		if not claim and remaining() > 0 then
+			Menus.prompt("Product", "CaveRefill")
+			return
+		end
 		busy = true
 		local ok, msg = State.action(if claim then "CaveDiveClaim" else "CaveDiveStart")
 		busy = false
 		if msg then Hud.toast(msg, if ok then C.Kelp else C.Coral) end
 	end)
+	-- while the tank refills, the button refills it now for Robux
 	local function text()
-		UI.setText(button, if State.snapshot and State.snapshot.caveEgg then "Collect Cave Egg" elseif remaining() > 0 then "Tank Refilling" else "Start Dive")
+		UI.setText(button, if State.snapshot and State.snapshot.caveEgg then "Collect Cave Egg" elseif remaining() > 0 then "Refill now · R$" .. Config.PRODUCTS.CaveRefill.price else "Start Dive")
 	end
 	text()
 	local conn = RS.Heartbeat:Connect(text)
@@ -107,20 +111,21 @@ local function start(packet: any)
 	local gui = UI.new("ScreenGui", { Name = "CaveDiveUI", DisplayOrder = 28, ResetOnSpawn = false, Parent = player.PlayerGui })
 	local mobile = PerfView.mobile or Platform.mode() == "touch"
 	local screen = UI.new("Frame", { Name = "DiveCanvas", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = gui })
-	local panel = UI.panel({ Name = "RaceStatus", Color = C.Deep, Radius = 14, Size = UDim2.new(0.72, 0, 0, 72), Position = UDim2.new(0.5, 0, 0, 5), AnchorPoint = Vector2.new(0.5, 0), Parent = screen })
-	UI.new("UISizeConstraint", { MaxSize = Vector2.new(385, 72), Parent = panel })
-	local title = UI.label({ Text = "CAVE RUSH", MaxText = 19, Size = UDim2.new(1, -16, 0, 24), Position = UDim2.fromOffset(8, 5), Parent = panel })
-	local oxygen = UI.label({ Text = "", TextColor3 = Color3.fromRGB(112, 249, 232), MaxText = 19, Size = UDim2.new(1, -16, 0, 25), Position = UDim2.fromOffset(8, 31), Parent = panel })
-	local track = UI.new("Frame", { BackgroundColor3 = C.Ink, BorderSizePixel = 0, Size = UDim2.new(1, -16, 0, 7), Position = UDim2.new(0, 8, 1, -9), Parent = panel }, { UI.corner(6) })
+	-- a slim strip at the very top (it used to be a tall box that hid the cave): one line + a thin bar
+	local panel = UI.panel({ Name = "RaceStatus", Color = C.Deep, Radius = 10, Size = UDim2.new(0.5, 0, 0, 36), Position = UDim2.new(0.5, 0, 0, 2), AnchorPoint = Vector2.new(0.5, 0), Parent = screen })
+	UI.new("UISizeConstraint", { MaxSize = Vector2.new(280, 36), Parent = panel })
+	local title = UI.label({ Text = "", Visible = false, Size = UDim2.fromOffset(1, 1), Parent = panel }) -- (kept for the code that sets it)
+	local oxygen = UI.label({ Text = "", TextColor3 = Color3.fromRGB(112, 249, 232), MaxText = 17, Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 2), Parent = panel })
+	local track = UI.new("Frame", { BackgroundColor3 = C.Ink, BorderSizePixel = 0, Size = UDim2.new(1, -12, 0, 5), Position = UDim2.new(0, 6, 1, -8), Parent = panel }, { UI.corner(4) })
 	local fill = UI.new("Frame", { BackgroundColor3 = C.Sea, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), Parent = track }, { UI.corner(6) })
 	local instruction = UI.label({ Text = "", MaxText = 17, Size = UDim2.new(0.9, 0, 0, 26), Position = UDim2.new(0.5, 0, 1, -6), AnchorPoint = Vector2.new(0.5, 1), Parent = screen })
 	local meter = UI.panel({ Name = "BoostMeter", Color = C.Deep, Radius = 12, Size = UDim2.fromOffset(144, 48), Position = UDim2.new(0.5, 0, 1, -42), AnchorPoint = Vector2.new(0.5, 1), Parent = screen })
 	local chargeLabel = UI.label({ Text = "", MaxText = 17, Size = UDim2.new(1, -12, 0, 22), Position = UDim2.fromOffset(6, 3), Parent = meter })
 	local chargeTrack = UI.new("Frame", { BackgroundColor3 = C.Ink, Size = UDim2.new(1, -18, 0, 9), Position = UDim2.fromOffset(9, 31), Parent = meter }, { UI.corner(5) })
 	local charge = UI.new("Frame", { BorderSizePixel = 0, BackgroundColor3 = C.Sea, Size = UDim2.fromScale(0, 1), Parent = chargeTrack }, { UI.corner(5) })
-	local gems = UI.label({ Name = "GemCounter", Text = "0 GEMS", TextColor3 = C.Gold, MaxText = 17, Size = UDim2.fromOffset(140, 24), Position = UDim2.new(0.5, 0, 0, 83), AnchorPoint = Vector2.new(0.5, 0), Parent = screen })
+	local gems = UI.label({ Name = "GemCounter", Text = "0 GEMS", TextColor3 = C.Gold, MaxText = 17, Size = UDim2.fromOffset(120, 20), Position = UDim2.new(0.5, 0, 0, 41), AnchorPoint = Vector2.new(0.5, 0), Parent = screen })
 	local count = UI.label({ Name = "Countdown", Text = "", TextColor3 = C.Gold, MaxText = 66, ZIndex = 5, Size = UDim2.new(0.82, 0, 0, 82), Position = UDim2.fromScale(0.5, 0.46), AnchorPoint = Vector2.new(0.5, 0.5), Parent = screen })
-	local pop = UI.label({ Name = "RushCue", Text = "", TextColor3 = C.Gold, MaxText = 30, ZIndex = 5, Size = UDim2.new(0.85, 0, 0, 42), Position = UDim2.fromScale(0.5, 0.31), AnchorPoint = Vector2.new(0.5, 0.5), Parent = screen })
+	local pop = UI.label({ Name = "RushCue", Text = "", TextColor3 = C.Gold, MaxText = 30, ZIndex = 5, Size = UDim2.new(0.85, 0, 0, 42), Position = UDim2.new(0.5, 0, 0, 86), AnchorPoint = Vector2.new(0.5, 0.5), Parent = screen })
 	local popStroke = pop:FindFirstChildOfClass("UIStroke") :: UIStroke
 	local edge = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 4, Visible = false, Parent = screen })
 	local edgeStroke = UI.new("UIStroke", { Thickness = if mobile then 5 else 8, Transparency = 1, Parent = edge })
@@ -292,7 +297,12 @@ local function start(packet: any)
 			local limit = math.max(session.along, math.min(Dive.LENGTH, session.along + lead, session.wall or Dive.LENGTH))
 			shown = math.min(limit, shown + math.max(speed, Dive.SWIM_SPEED) * dt + math.max(0, session.along - shown) * math.min(dt * 10, 1))
 			motion = motion:Lerp(input, math.min(dt * 12, 1))
-			predicted = Dive.move(predicted, motion, dt):Lerp(session.offset, math.min(dt * 10, 1))
+			-- move with your own input right away; the server's position is always a little old, so only pull
+			-- towards it gently, and harder only when the two really disagree (a hit, a bump, lag)
+			predicted = Dive.move(predicted, motion, dt)
+			local err = (session.offset - predicted).Magnitude
+			local pull = if err > 4 then dt * 8 elseif err > 1.5 then dt * 2.5 else dt * 0.6
+			predicted = predicted:Lerp(session.offset, math.min(pull, 1))
 			for _, section in route do
 				if section.hazard == 1 and shown > section.at - Dive.WALL_BUFFER and shown < section.at + 2 then
 					local delta = predicted - section.gap
@@ -339,7 +349,7 @@ local function start(packet: any)
 		end
 		local air = math.clamp(session.deadline - math.max(now, packet.goAt), 0, Dive.OXYGEN)
 		if not reveal then title.Text = if entry then "DIVING IN…" else if playing then Dive.THEMES[nextTheme] else "CAVE RUSH" end
-		oxygen.Text = if reveal then "EGG FOUND!" else "AIR " .. Format.time(air) .. "   •   " .. math.floor(shown / Dive.LENGTH * 100) .. "%"
+		oxygen.Text = if reveal then (if session.got then title.Text .. " FOUND!" else "EGG FOUND!") else "AIR " .. Format.time(air) .. "   •   " .. math.floor(shown / Dive.LENGTH * 100) .. "%"
 		oxygen.TextColor3 = if air < 30 and not reveal then C.Coral else Color3.fromRGB(112, 249, 232)
 		fill.Size = UDim2.fromScale(math.min(shown / Dive.LENGTH, 1), 1)
 		meter.Visible, gems.Visible, boost.Visible = playing, playing, playing and mode ~= "key"
@@ -357,7 +367,8 @@ local function start(packet: any)
 		local fade = math.clamp((popAge - 0.74) * 2.1, 0, 1)
 		pop.Visible = not reveal and popAge < 1.25
 		pop.TextTransparency, popStroke.Transparency = fade, fade
-		pop.Position = UDim2.new(0.5, 0, 0.32, -math.sin(math.min(popAge * 10, math.pi)) * 10 - math.min(popAge, 1.25) * 13)
+		-- (just under the gem counter at the top, clear of the diver in the middle)
+		pop.Position = UDim2.new(0.5, 0, 0, 86 -math.sin(math.min(popAge * 10, math.pi)) * 10 - math.min(popAge, 1.25) * 13)
 		local flash = math.clamp(1 - (now - session.edgeAt) / (if reveal then 0.15 else 0.3), 0, 1)
 		edge.Visible, edgeStroke.Transparency = flash > 0, 1 - flash * 0.75
 		results.Visible = reveal ~= nil and (reveal :: number) >= 1.05

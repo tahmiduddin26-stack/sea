@@ -718,6 +718,7 @@ Config.PRODUCTS = {
 	FuseLuck = { id = 3734236499, price = 10, name = "Fuse Luck", desc = "x2 star and secret chance for 15 minutes." },
 	InsaneLuck = { id = 3734236523, price = 25, name = "Insane Fuse Luck", desc = "x4 star and secret chance for 15 minutes." },
 	Luck30 = { id = 3734813463, price = 5, name = "30 Minutes Luck", desc = "Double egg luck and fuse luck for 30 minutes." },
+	CaveRefill = { id = 3737581733, price = 3, name = "Refill Oxygen Tank", desc = "Refill your Cave Rush tank and dive again now." },
 	Revive = { id = 3734236545, price = 20, name = "Revive", desc = "Bring your team back at full health and keep diving." },
 	-- timed: for HATCH_NOW_SECONDS every egg and fuse finishes instantly (also the "Hatch Now" nest prompt)
 	SkipTimer = { id = 3734236563, price = 5, name = "Hatch Now", desc = "Every egg and fuse hatches instantly for 5 minutes." },
@@ -794,6 +795,8 @@ Config.TREASURE = { count = 5, every = 600, firstAt = 45, hold = 2.4, eggChance 
 -- pokes out over the water like a ship's broadside gun.
 Config.CANNON_GAME_POS = { Port = Vector3.new(-32, 0, -8), Starboard = Vector3.new(32, 0, -2) }
 Config.CANNON_GAME_Y = 3.4 -- the gun's base above the deck: level with the rail top
+-- Extra ways to get eggs (player feedback): chance per golden crate, per Big enemy kill, and the Daily Chest
+Config.EGG_SOURCES = { crateEgg = 0.5, bigEnemyEgg = 0.2, dailyEgg = true }
 Config.LIVE_CRATES = {
 	count = 5, -- crates per drop
 	every = 720, -- seconds between drops (the drop replaces any crates nobody broke): a server event every 12 min

@@ -108,6 +108,10 @@ local function grantProduct(player: Player, name: string): boolean
 	elseif name == "Luck30" then
 		data.luck30Until = math.max(data.luck30Until or 0, os.time()) + Config.LUCK30_SECONDS
 		toast(player, "x2 Luck for 30 minutes!", GOLD)
+	elseif name == "CaveRefill" then
+		-- Cave Rush oxygen tank full again right away
+		data.caveRefillAt = 0
+		toast(player, "Oxygen tank refilled! Dive again", GOLD)
 	elseif name == "Revive" then
 		if not BattleService.revive(player) then
 			-- nothing to revive: keep the value as pearls

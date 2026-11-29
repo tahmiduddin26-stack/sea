@@ -242,6 +242,13 @@ local function killEnemy(run: Run)
 	run.pearls += pearls
 	run.kills += 1
 	MissionService.record(player, "kills", 1)
+	-- a Big enemy sometimes drops an egg
+	if e.big and rng:NextNumber() < Config.EGG_SOURCES.bigEnemyEgg then
+		local ExtrasService = require(script.Parent.ExtrasService) :: any -- (lazy: ExtrasService needs this module)
+		if ExtrasService.giveRandomEgg(player, nil, 0, 1) then
+			toast(player, "The BIG enemy dropped an egg! It's in a nest", Color3.fromRGB(255, 205, 60))
+		end
+	end
 	if e.kind == "boss" or e.kind == "final" then
 		MissionService.record(player, "boss", 1)
 	end
