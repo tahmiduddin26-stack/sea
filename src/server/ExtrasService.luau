@@ -323,7 +323,7 @@ function ExtrasService.claimGift(player: Player, i: any): (boolean, string?)
 end
 
 -- A random spell card from a drop table's rarity weights (Config.SPELL_DROP[kind])
-function ExtrasService.giveSpell(player: Player, kind: string): any
+function ExtrasService.giveSpell(player: Player, kind: string, showReveal: boolean?): any
 	local data = DataService.get(player)
 	local drop = Config.SPELL_DROP[kind]
 	if not data or not drop then
@@ -355,7 +355,7 @@ function ExtrasService.giveSpell(player: Player, kind: string): any
 	data.spells[sp.id] = (tonumber(data.spells[sp.id]) or 0) + 1
 	data.spellsFound[sp.id] = true
 	Analytics.event(player, "SpellDrop", sp.rarity, { spell = sp.id })
-	Remotes.event("Reveal"):FireClient(player, "spell", { id = sp.id })
+	if showReveal ~= false then Remotes.event("Reveal"):FireClient(player, "spell", { id = sp.id }) end
 	ExtrasService.checkSpellSets(player)
 	return sp
 end
@@ -458,6 +458,23 @@ function ExtrasService.claimDaily(player: Player): (boolean, string?)
 	return true, "Day " .. data.dailyStreak .. ": +" .. pearls .. " pearls and a spell card!"
 end
 
+-- Daily "Invite a friend": once per UTC day, sending an invite gives x2 coins and x2 luck for ten minutes
+function ExtrasService.inviteSent(player: Player, invited: any): (boolean, string?)
+	local data = DataService.get(player)
+	local today = os.time() // 86400
+	if not data or data.tutorial < Config.TUTORIAL_DONE or data.inviteDay == today then
+		return false, nil
+	end
+	if (tonumber(invited) or 0) < 1 then
+		return false, nil
+	end
+	data.inviteDay = today
+	data.inviteUntil = math.max(data.inviteUntil or 0, os.time()) + Config.INVITE_TASK.boostSeconds
+	Analytics.event(player, "InviteSent", tonumber(invited) or 1)
+	DataService.changed(player)
+	return true, "Thanks! x2 coins and x2 luck for " .. Config.INVITE_TASK.boostSeconds // 60 .. " minutes!"
+end
+
 ---------------------------------------------------------------------------
 -- Tide Rebirth (Config.REBIRTH): start the climb again for a permanent coin bonus
 ---------------------------------------------------------------------------
@@ -495,6 +512,7 @@ function ExtrasService.rebirth(player: Player): (boolean, string?)
 	local secs = math.floor(Stats.hatchSeconds(egg.lvl, Stats.stars(egg.sp), FarmService.timerFloor(player)) * FarmService.hatchMult(player))
 	local gotEgg = FarmService.giveEgg(player, egg, secs)
 	Analytics.event(player, "Rebirth", data.rebirths)
+	if _G.Earnaldo then _G.Earnaldo.milestone(player, "tide mark") end
 	FarmService.syncAll(player)
 	FarmService.updateSign(player)
 	DataService.changed(player)
@@ -551,6 +569,15 @@ local function refreshFriends()
 end
 
 function ExtrasService.init()
+	-- the server hears when a player's invite prompt closes; recipientIds lists who was invited
+	pcall(function()
+		game:GetService("SocialService").GameInvitePromptClosed:Connect(function(player: Player, recipientIds: { number }?)
+			local ok, msg = ExtrasService.inviteSent(player, #(recipientIds or {}))
+			if ok then
+				Remotes.event("Toast"):FireClient(player, msg, Color3.fromRGB(120, 230, 120))
+			end
+		end)
+	end)
 	Players.PlayerAdded:Connect(function()
 		task.wait(3)
 		refreshFriends()

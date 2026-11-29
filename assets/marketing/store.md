@@ -1,7 +1,7 @@
-# Merge Sea Monsters: store page
+# Fish and Merge Sea Animals: store page
 
 ## Name
-Merge Sea Monsters 🌊 Hatch & Fuse
+Fish and Merge Sea Animals 🌊
 
 ## Description (paste as is, under 1000 characters)
 🎁 Codes: SEAMONSTER, AHOY, FREESPIN

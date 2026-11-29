@@ -211,6 +211,17 @@ function Stats.enemy(depth: number, pick: number): EnemyStats
 	}
 end
 
+-- Bigger teams (Config.BIG_TEAM): enemies per normal wave, and the HP multiplier for single bosses
+function Stats.waveSize(fighters: number): number
+	local B = Config.BIG_TEAM
+	return Config.WAVE_SIZE + math.floor(math.max(0, fighters - B.from) * B.wavePerFighter)
+end
+
+function Stats.bossHpMult(fighters: number): number
+	local B = Config.BIG_TEAM
+	return 1 + math.max(0, fighters - B.from) * B.bossHpPerFighter
+end
+
 -- Seconds to beat the boss at a depth (longer in the late stages, Config.BOSS_TIME_PER_STAGE)
 function Stats.bossTime(depth: number): number
 	return Config.BOSS_TIME + math.max(0, Stats.stageOf(depth) - 10) * Config.BOSS_TIME_PER_STAGE
@@ -299,6 +310,33 @@ end
 function Stats.miniGameCoins(game: string, bestDepth: number, quality: number): number
 	local g = Config.MINIGAMES[game]
 	return if g then math.floor(Stats.coinsPerMinute(bestDepth) * g.minutes * quality) else 0
+end
+
+-- Ship upgrades (Config.SHIP_STAGES): the price of reaching `stage`
+function Stats.shipStagePrice(stage: number): number
+	local s = Config.SHIP_STAGES[stage]
+	if not s then
+		return 0
+	end
+	if s.coins then
+		return s.coins
+	end
+	return math.floor(Stats.coinsPerMinute(s.depth or 0) * (s.minutes or 5) / 50) * 50
+end
+
+-- What stops this player from buying the next stage: nil = ready (coins aside), else a short reason
+function Stats.shipStageBlock(stage: number, bestDepth: number, fuses: number): string?
+	local s = Config.SHIP_STAGES[stage]
+	if not s then
+		return "Your ship is a Flagship!"
+	end
+	if bestDepth < (s.depth or 0) then
+		return "Reach Depth " .. s.depth
+	end
+	if fuses < (s.fuses or 0) then
+		return "Fuse " .. (s.fuses - fuses) .. " more times"
+	end
+	return nil
 end
 
 -- Floor 3 costs Config.FLOOR3.minutes of battle income at the stage it unlocks
@@ -574,6 +612,12 @@ end
 function Stats.coinsPerMinute(bestDepth: number): number
 	local d = math.max(5, bestDepth)
 	return Stats.killCoins(d, "mob") * 14
+end
+
+-- Coins to shave Config.ROD_SKIP.seconds off a rod's cooldown
+function Stats.rodSkipPrice(bestDepth: number): number
+	local R = Config.ROD_SKIP
+	return math.max(R.minPrice, math.floor(Stats.coinsPerMinute(bestDepth) * R.incomeShare))
 end
 
 return Stats

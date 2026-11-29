@@ -262,10 +262,12 @@ local function onStart(owner: number, payload: any)
 	for i, m in payload.team do
 		-- rows of up to 4 on the ship side of the hole (+Z, in front of the lookout), facing the
 		-- enemy in the middle (-Z)
-		local row = (i - 1) // 4
-		local inRow = math.min(4, n - row * 4)
-		local col = (i - 1) % 4 + 1
-		local x = (col - (inRow + 1) / 2) * 10
+		-- (teams of 9-10 stand in two rows of 5, a little closer together)
+		local perRow = if n > 8 then 5 else 4
+		local row = (i - 1) // perRow
+		local inRow = math.min(perRow, n - row * perRow)
+		local col = (i - 1) % perRow + 1
+		local x = (col - (inRow + 1) / 2) * (if perRow == 5 then 8.5 else 10)
 		local z = Config.ARENA_TEAM_Z + row * Config.ARENA_TEAM_ROW + math.abs(col - (inRow + 1) / 2) * 1.5
 		local home = arena * CFrame.new(x, 0, z)
 		local u = newUnit(m.sp, MON_SCALE * Stats.sizeMult(m.lvl or 1), home, m.maxHp) -- bigger with every level
@@ -411,7 +413,7 @@ local function onWave(owner: number, p: any)
 	splash(u.home.Position, 4 * p.scale)
 	if mine(f) then
 		Hud.setDepth(p.depth, p.stage)
-		Hud.setEnemy(def and def.name or p.id, p.hp, p.maxHp, p.kind == "boss" or p.kind == "final", p.bossTime)
+		Hud.setEnemy((if p.big then "BIG " else "") .. (def and def.name or p.id), p.hp, p.maxHp, p.kind == "boss" or p.kind == "final", p.bossTime)
 		if p.kind == "boss" or p.kind == "final" then
 			-- a loud "ping" (two high chimes + a banner) so you notice even away from the arena
 			Hud.toast("BOSS APPEARED: " .. string.upper(def and def.name or p.id) .. "!", C.Coral)
@@ -658,7 +660,17 @@ local function onTap(owner: number, p: any)
 	setHp(e, p.hp)
 	local target = e.home.Position + Vector3.new((math.random() - 0.5) * 3, 2 + math.random() * 2, 0)
 	if (workspace.CurrentCamera.CFrame.Position - target).Magnitude < 140 then
-		if p.crit then
+		if p.assist then
+			popText(target, Format.abbrev(p.dmg), C.Coral, 0.9)
+			popText(target + Vector3.new(0, 2.5, 0), "SLASH!", C.White, 0.8)
+			burst(target, C.Coral, 10, 5, true)
+			for _, angle in { -38, 38 } do
+				local cut = fxPart({ Size = Vector3.new(0.2, 7, 0.2), Color = C.White, CFrame = workspace.CurrentCamera.CFrame.Rotation + target })
+				cut.CFrame *= CFrame.Angles(0, 0, math.rad(angle))
+				TweenService:Create(cut, TweenInfo.new(0.28), { Size = Vector3.new(0.05, 10, 0.05), Transparency = 1 }):Play()
+				task.delay(0.3, function() cut:Destroy() end)
+			end
+		elseif p.crit then
 			popText(target, Format.abbrev(p.dmg), C.Coral, 1)
 			popText(target + Vector3.new(0, 2.5, 0), "CRIT!", C.Gold, 0.9)
 			burst(target, C.Gold, 10, 5, true)
@@ -669,7 +681,13 @@ local function onTap(owner: number, p: any)
 	end
 	if mine(f) then
 		Hud.setEnemyHp(p.hp, f.enemyMax)
-		TapFight.onMyTap(p.crit, p.rage)
+		if p.assist then
+			Hud.splash("SLASH!", C.Coral)
+			TapFight.shake(0.5)
+			Sound.play("Hit", 0.7, 1.25)
+		else
+			TapFight.onMyTap(p.crit, p.rage)
+		end
 	end
 end
 
@@ -1654,7 +1672,26 @@ function BattleView.init()
 			onFaint(owner, p)
 		elseif kind == "kill" then
 			onKill(owner, p)
-		elseif kind == "tap" then
+		elseif kind == "brace" or kind == "braced" then
+			local fight = fights[owner]
+			if fight then
+				for index, unit in fight.team do
+					if index > (if PerfView.mobile then 3 else 6) then break end
+					local pos = unit.home.Position + Vector3.new(0, 2, 0)
+					if unit.alive and (workspace.CurrentCamera.CFrame.Position - pos).Magnitude < 140 then
+						local size = math.clamp(unit.rig.scale * 4, 4, 12)
+						local shield = fxPart({ Shape = Enum.PartType.Ball, Size = Vector3.one * size, Position = pos, Color = C.Sea, Material = Enum.Material.ForceField, Transparency = 0.4 })
+						TweenService:Create(shield, TweenInfo.new(0.65), { Size = Vector3.one * (size + 2), Transparency = 1 }):Play()
+						task.delay(0.7, function() shield:Destroy() end)
+						if kind == "braced" then burst(pos, C.Sea, 5, 4) end
+					end
+				end
+			end
+			if owner == player.UserId then
+				Hud.splash(if kind == "brace" then "BRACE! 15% DEFENCE" else "15% DEFENCE!", C.Sea)
+				Sound.play("Place", 0.6)
+			end
+		elseif kind == "tap" or kind == "slash" then
 			onTap(owner, p)
 		elseif kind == "superSplash" then
 			onSuperSplash(owner, p)

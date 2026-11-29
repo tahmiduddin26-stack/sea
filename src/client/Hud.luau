@@ -25,6 +25,7 @@ local State = require(script.Parent.State)
 local Platform = require(script.Parent.Platform)
 
 local Hud = {}
+Hud.nearArena = false
 
 local C = UI.Colors
 local I = Config.ICONS
@@ -571,7 +572,7 @@ function Hud.refresh()
 	pearlLbl.Text = Format.abbrev(snap.pearls)
 	local unlocked = snap.tutorial >= Config.HUD_UNLOCK_STEP
 	leftCol.Visible = false -- menus live at vendors in the world now
-	rightCol.Visible = unlocked and not Hud.inBattle and not State.cinematic
+	rightCol.Visible = unlocked and not Hud.inBattle and not Hud.nearArena and not State.cinematic
 	powersCard.Visible = false -- the Power Shrine vendor in the harbour
 	local monsters = 0
 	for _ in snap.monsters do
@@ -601,7 +602,7 @@ function Hud.refresh()
 	sellBtn.Visible = snap.tutorial >= Config.TUTORIAL_DONE and (monsters > 0 or hasEgg) and not Hud.inBattle and not Hud.fuseOpen
 	-- toasts ride above the tray so the two never overlap
 	if toastHolder then
-		toastHolder.Position = UDim2.new(0.5, 0, 1, if Hud.fuseOpen then -176 else -140)
+		toastHolder.Position = UDim2.new(0.5, if Hud.inBattle or Hud.nearArena then -150 else 0, 1, if Hud.fuseOpen then -176 else -140)
 	end
 	fightBtn.Visible = not Hud.inBattle and (snap.tutorial == 5 or snap.tutorial >= Config.TUTORIAL_DONE) and monsters > 0 and not snap.carrying
 	-- "Pick Team" sits beside FIGHT once the tutorial is done (same moments FIGHT shows)
@@ -769,12 +770,17 @@ function Hud.init(screen: ScreenGui)
 			return bestKey, bestText, bestFrac, false
 		end
 		-- 3) progress goals
-		if (snap.floor or 1) < 2 then
-			local f = math.min(snap.totalFuses or 0, Config.FLOOR2.fuses)
-			if f < Config.FLOOR2.fuses then
-				return "floor2fuse", "Floor 2: fuse " .. f .. " / " .. Config.FLOOR2.fuses .. " times", f / Config.FLOOR2.fuses, false
+		-- the next ship upgrade, while it is close: fuses first, then coins
+		local nextStage = (snap.shipStage or 1) + 1
+		local ss = Config.SHIP_STAGES[nextStage]
+		if ss and (snap.bestDepth or 0) >= (ss.depth or 0) then
+			local need = ss.fuses or 0
+			local f = math.min(snap.totalFuses or 0, need)
+			if f < need then
+				return "ship" .. nextStage .. "fuse", ss.name .. ": fuse " .. f .. " / " .. need .. " times", f / need, false
 			end
-			return "floor2coins", "Floor 2: " .. Format.abbrev(snap.coins) .. " / " .. Format.abbrev(Config.FLOOR2.coins) .. " coins", math.clamp(snap.coins / Config.FLOOR2.coins, 0, 1), snap.coins >= Config.FLOOR2.coins
+			local price = Stats.shipStagePrice(nextStage)
+			return "ship" .. nextStage .. "coins", ss.name .. ": " .. Format.abbrev(snap.coins) .. " / " .. Format.abbrev(price) .. " coins", math.clamp(snap.coins / price, 0, 1), snap.coins >= price
 		end
 		local slotPrice = Config.TEAM_SLOT_PRICES[snap.teamSlots - Config.TEAM_START + 1]
 		if slotPrice and snap.teamSlots < Config.TEAM_MAX then
@@ -955,6 +961,11 @@ function Hud.init(screen: ScreenGui)
 				local luck30Left = (snap.luck30Until or 0) - now
 				if luck30Left > 0 then
 					boostChip(Config.STORE_ICONS.Luck30, 2, luck30Left)
+				end
+				-- the daily invite reward: x2 coins and x2 luck
+				local inviteLeft = (snap.inviteUntil or 0) - now
+				if inviteLeft > 0 then
+					boostChip(I.Team, Config.INVITE_TASK.mult, inviteLeft)
 				end
 			end
 			if snap and snap.spellUntil then

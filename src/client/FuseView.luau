@@ -247,7 +247,7 @@ local function helperText(): string
 	elseif #chosen < need then
 		return pickWord() .. " " .. (need - #chosen) .. " more <" .. pickWhat() .. ">!"
 	end
-	return "Press <FUSE!> to keep their combined damage."
+	return if State.snapshot and State.snapshot.tutorial == 10 then "Press <FUSE THESE TWO> to make a Lv. 2 monster." else "Press <FUSE!> to keep their combined damage."
 end
 
 local function startHelper()
@@ -302,6 +302,9 @@ local function fuseLuck(snap: any): number
 	end
 	if (snap.luck30Until or 0) > now then
 		m *= 2
+	end
+	if (snap.inviteUntil or 0) > now then
+		m *= Config.INVITE_TASK.mult
 	end
 	for _, sp in Config.SPELLS do
 		local v = sp.effects.fuseLuck
@@ -388,18 +391,22 @@ local function renderTray(newIndex: number?)
 		end
 	end
 	local ready = #chosen >= need
+	local firstFuse = State.snapshot and State.snapshot.tutorial == 10 and ready
 	local hint = hintLbl :: TextLabel
 	if #chosen == 0 then
 		hint.Text = pickWord() .. " a monster to fuse"
 	elseif not ready then
 		local left = need - #chosen
 		hint.Text = pickWord() .. " " .. left .. " more <font color=\"#6BF08F\">glowing</font> <font color=\"#FFCD32\">" .. pickWhat() .. "</font> on your ship (" .. #chosen .. "/" .. need .. ")"
+	elseif firstFuse then
+		hint.Text = "Two Lv. 1 monsters → One Lv. 2 monster"
 	else
 		hint.Text = "Ready! Press <font color=\"#6BF08F\">FUSE!</font>"
 	end
 	local res = resultLbl :: TextLabel
 	res.Text = if #chosen > 0 then "Lv." .. tostring(resultLevel()) .. "\n???" else "?"
 	local go = goBtn :: TextButton
+	UI.setText(go, if firstFuse then "Fuse These Two" else "FUSE!")
 	go.BackgroundColor3 = if ready then Color3.new(1, 1, 1) else Color3.fromRGB(150, 150, 150)
 	local g = go:FindFirstChildOfClass("UIGradient")
 	if g then
@@ -592,9 +599,17 @@ function FuseView.openTray()
 	end
 	local t = tray :: Frame
 	chosen = {}
+	if State.snapshot and State.snapshot.tutorial == 10 then
+		for _, pad in myNests() do
+			if pad:GetAttribute("State") == "mon" and pad:GetAttribute("Lvl") == 1 then
+				table.insert(chosen, pad)
+				if #chosen == 2 then break end
+			end
+		end
+	end
 	clearMarks()
 	t.Visible = true
-	-- Auto Fuse is for after the tutorial (the tutorial teaches picking by hand)
+	-- The tutorial supplies its pair. Auto Fuse is available for later groups.
 	if autoBtn then
 		autoBtn.Visible = State.snapshot ~= nil and State.snapshot.tutorial >= Config.TUTORIAL_DONE
 	end

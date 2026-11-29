@@ -279,6 +279,8 @@ local function detailLines(kind: string, name: string): ({ string }, string)
 		return { Config.GAMEPASSES.ExtraPedestal.desc }, "Game pass: yours forever"
 	elseif name == "DoubleLuck" then
 		return { "x2 egg luck", "x2 fuse luck (stars and secrets)" }, "Game pass: yours forever"
+	elseif name == "NoRodTimer" then
+		return { "Deep Rod: cast again right away", "Abyss Rod: cast again right away", "No more waiting between casts" }, "Game pass: yours forever"
 	end
 	local info = if kind == "Pass" then Config.GAMEPASSES[name] else Config.PRODUCTS[name]
 	return { if info then info.desc else "" }, ""
@@ -465,7 +467,7 @@ function Menus.shop()
 		StarterPack = "Lv3 Kelpdrake + coins", PearlDragonPack = "Legendary dragon", FuseLuck = "x2 fuse luck 15m",
 		InsaneLuck = "x4 fuse luck 15m", SkipTimer = "Instant hatch 5 min", CoinsSmall = "A chest of coins", CoinsBig = "A ship of coins",
 		VIP = "+25% coins forever", DoubleCoins = "x2 coins forever", FastFuse = "x2 hatch speed", FastBattle = "x2 battle speed",
-		ExtraPedestal = Config.GAMEPASSES.ExtraPedestal.desc, Luck30 = "x2 luck for 30m", DoubleLuck = "x2 luck forever", PowerSpins = "5 Power wheel spins", ElementBundle = "1 egg of each element",
+		NoRodTimer = "No rod waiting, forever", ExtraPedestal = Config.GAMEPASSES.ExtraPedestal.desc, Luck30 = "x2 luck for 30m", DoubleLuck = "x2 luck forever", PowerSpins = "5 Power wheel spins", ElementBundle = "1 egg of each element",
 			LimitedRoll = "Roll the Abyss Crate", Revive = "Use after a defeat",
 		}
 	local ICON = { StarterPack = "Team", PearlDragonPack = "Pearl", FuseLuck = "LuckEgg", InsaneLuck = "Crate", SkipTimer = "Speed", CoinsSmall = "Coin", CoinsBig = "Shop", VIP = "Event", DoubleCoins = "Coin", FastFuse = "Heart", FastBattle = "Speed", ExtraPedestal = "Pedestal", Luck30 = "LuckEgg", DoubleLuck = "LuckEgg" }
@@ -501,7 +503,7 @@ function Menus.shop()
 			card("Product", name, Config.PRODUCTS[name], Color3.fromRGB(255, 240, 200))
 		end
 	end
-	for _, name in { "VIP", "DoubleCoins", "DoubleLuck", "FastFuse", "FastBattle", "ExtraPedestal" } do
+	for _, name in { "NoRodTimer", "VIP", "DoubleCoins", "DoubleLuck", "FastFuse", "FastBattle", "ExtraPedestal" } do
 		card("Pass", name, Config.GAMEPASSES[name], Color3.fromRGB(225, 235, 255))
 	end
 	-- codes
@@ -1951,7 +1953,7 @@ end
 -- Captain Coral, the Guide at the lighthouse: a short, paged "how the game works"
 ---------------------------------------------------------------------------
 local GUIDE_PAGES = {
-	{ icon = "Boss", title = "Ahoy, Tamer!", text = "Welcome to <font color=\"#FFCD32\">Merge Sea Monsters</font>! Fish up eggs, hatch sea monsters, <font color=\"#FFCD32\">FUSE</font> them into stronger ones and send your team diving. Reach <font color=\"#FFCD32\">Depth " .. Config.FINAL_DEPTH .. "</font> to save your friend from Maw, the Abyss King!" },
+	{ icon = "Boss", title = "Ahoy, Tamer!", text = "Welcome to <font color=\"#FFCD32\">" .. Config.GAME_NAME .. "</font>! Fish up eggs, hatch sea monsters, <font color=\"#FFCD32\">FUSE</font> them into stronger ones and send your team diving. Reach <font color=\"#FFCD32\">Depth " .. Config.FINAL_DEPTH .. "</font> to save your friend from Maw, the Abyss King!" },
 	{ icon = "LuckEgg", title = "1. Fish for Eggs", text = "Go to the <font color=\"#FFCD32\">fishing rod</font> on your ship. It dives through the sea zones, and the deeper it goes the rarer the egg. Buy the egg on a pedestal with <font color=\"#FFCD32\">coins</font> and carry it to a <font color=\"#FFCD32\">nest</font>." },
 	{ icon = "Heart", title = "2. Hatch and Fuse", text = "When the timer ends, <font color=\"#FFCD32\">open</font> your egg. To <font color=\"#FFCD32\">FUSE</font>, pick one monster and then another of the <font color=\"#FFCD32\">same level</font>. Both are used up and one new, stronger monster comes out!" },
 	{ icon = "Swords", title = "3. Dive and Fight", text = "Press <font color=\"#FFCD32\">FIGHT!</font> and your team battles by itself. Every 15 depths is a <font color=\"#FFCD32\">boss</font> with a timer. You earn coins and pearls even when you lose, and your team keeps fighting while you are away." },

@@ -46,6 +46,7 @@ function FarmService.tutorial(player: Player, from: number)
 	Remotes.event("Tutorial"):FireClient(player, data.tutorial)
 	-- tutorial finished: the rest of the ship's nests appear
 	if data.tutorial == Config.TUTORIAL_DONE then
+		if _G.Earnaldo then _G.Earnaldo.milestone(player, "tutorial done") end
 		FarmService.syncAll(player)
 	end
 end
@@ -156,12 +157,20 @@ function FarmService.luckMult(player: Player): number
 	if data and (data.luck30Until or 0) > os.time() then
 		m *= 2
 	end
+	if data and (data.inviteUntil or 0) > os.time() then
+		m *= Config.INVITE_TASK.mult
+	end
 	return m * FarmService.spellMult(player, "fuseLuck")
 end
 
 function FarmService.ownsNest(data: any, i: number): boolean
 	local slot = Config.NEST_SLOTS[i]
-	return slot ~= nil and (i <= Config.START_NESTS or (if slot.sideBay then data.tutorial >= Config.TUTORIAL_DONE else data.nestsOwned[tostring(i)] == true))
+	-- a nest only exists once the ship has grown to its section (Config.NEST_SLOTS[i].stage)
+	if slot == nil or slot.stage > (data.shipStage or 1) then
+		return false
+	end
+	-- the raft's 3 are free; every nest a bigger ship brings is bought one by one (Buy Nest)
+	return i <= Config.START_NESTS or data.nestsOwned[tostring(i)] == true
 end
 
 -- Mirror one nest's state onto its pad (everyone's client reads these)
@@ -210,7 +219,9 @@ function FarmService.syncNest(player: Player, i: number)
 	if not data.nestsRevealed and (owned >= Config.NEST_REVEAL_MONSTERS or data.tutorial >= Config.TUTORIAL_DONE or (data.nestCount or 0) > 0) then
 		data.nestsRevealed = true
 	end
-	local hidden = not FarmService.ownsNest(data, i) and (slot.sideBay == true or not data.nestsRevealed)
+	-- (a nest on a part of the ship you don't have yet is hidden too: there is nothing to buy there)
+	-- (a nest your ship has unlocked is always shown, for sale if you don't own it yet)
+	local hidden = not FarmService.ownsNest(data, i) and slot.stage > (data.shipStage or 1)
 	for _, p in { pad, table.unpack(pad:GetChildren()) } do
 		if p:IsA("BasePart") then
 			p.Transparency = if hidden then 1 else 0
@@ -290,11 +301,20 @@ function FarmService.syncNest(player: Player, i: number)
 	end
 end
 
+-- Ship stage (Config.SHIP_STAGES): bought with "Upgrade Ship"
+function FarmService.shipStage(player: Player): number
+	local data = DataService.get(player)
+	return if data then math.clamp(data.shipStage or 1, 1, #Config.SHIP_STAGES) else 1
+end
+
 function FarmService.syncAll(player: Player)
 	local ship = FarmService.shipOf(player)
 	if not ship then
 		return
 	end
+	-- the ship's sections first (a section's nests and rods only exist once the ship has grown there)
+	WorldBuilder.applyShipStage(ship, FarmService.shipStage(player))
+	FarmService.syncDeepRod(player) -- (its unlock depends on the ship stage)
 	for i in Config.NEST_SLOTS do
 		FarmService.syncNest(player, i)
 	end
@@ -303,20 +323,23 @@ function FarmService.syncAll(player: Player)
 	WorldBuilder.applyPaint(ship, DataService.get(player).paint)
 	WorldBuilder.applyFlag(ship, DataService.get(player).shipFlag)
 	WorldBuilder.applyFittings(ship, DataService.get(player).fittings)
-	ship.quarterBarrier.CanCollide = (DataService.get(player).floor or 1) < 2
-	ship.quarterBarrier.Transparency = if ship.quarterBarrier.CanCollide then 0.5 else 1
-	local bb = ship.quarterBarrier:FindFirstChildOfClass("BillboardGui")
-	if bb then
-		bb.Enabled = ship.quarterBarrier.CanCollide
+	-- No glass gates any more: upgrading the ship opens its decks. An invisible wall still blocks a deck
+	-- your ship doesn't have yet, with a sign naming the upgrade that opens it.
+	local function gate(barrier: BasePart, locked: boolean, stageName: string)
+		barrier.CanCollide = locked
+		barrier.Transparency = 1
+		local bb = barrier:FindFirstChildOfClass("BillboardGui")
+		if bb then
+			bb.Enabled = locked
+			local t = bb:FindFirstChild("Text") :: TextLabel?
+			if t then
+				t.Text = "UPGRADE TO " .. string.upper(stageName)
+			end
+		end
 	end
-	-- the stairs up to the poop deck (Floor 3) stay shut until it is bought
-	local b3 = ship.floor3Barrier
-	b3.CanCollide = (DataService.get(player).floor or 1) < 3
-	b3.Transparency = if b3.CanCollide then 0.5 else 1
-	local bb3 = b3:FindFirstChildOfClass("BillboardGui")
-	if bb3 then
-		bb3.Enabled = b3.CanCollide
-	end
+	local floor = DataService.get(player).floor or 1
+	gate(ship.quarterBarrier, floor < 2, Config.SHIP_STAGES[2].name)
+	gate(ship.floor3Barrier, floor < 3, Config.SHIP_STAGES[3].name)
 end
 
 function FarmService.syncPedestals(player: Player)
@@ -367,7 +390,10 @@ function FarmService.pedestalCount(player: Player, excludePass: boolean?): numbe
 	if FarmService.inTutorial(player) then
 		n = 1
 	end
-	return math.clamp(n, 1, #Config.PEDESTAL_POS)
+	-- egg mats only exist where the ship does: 2 on the raft, 4 on the Brig, all from stage 3
+	local stage = data and data.shipStage or 1
+	local cap = if stage <= 1 then 2 elseif stage == 2 then 4 else #Config.PEDESTAL_POS
+	return math.clamp(n, 1, cap)
 end
 
 local function updateSign(player: Player?, ship: WorldBuilder.Ship)
@@ -412,6 +438,7 @@ local function clearShip(ship: WorldBuilder.Ship)
 	end
 	ship.model:SetAttribute("Owner", nil)
 	WorldBuilder.applyShipTier(ship, 0)
+	WorldBuilder.applyShipStage(ship, 1)
 	WorldBuilder.applyPaint(ship, nil)
 	WorldBuilder.applyFlag(ship, nil)
 	WorldBuilder.applyFittings(ship, nil)
@@ -480,6 +507,9 @@ function FarmService.eggLuck(player: Player): number
 	end
 	if (data.luck30Until or 0) > os.time() then
 		m *= 2
+	end
+	if (data.inviteUntil or 0) > os.time() then
+		m *= Config.INVITE_TASK.mult
 	end
 	m *= 1 + ((data.fittings or {}).Figurehead or 0) * Config.FITTINGS.Figurehead.luck
 	return m
@@ -562,9 +592,16 @@ function FarmService.deepRodWait(player: Player): (number, boolean)
 	if not data then
 		return 0, true
 	end
+	-- the Deep Rod comes with the Brig: no rod on the raft
+	if (data.shipStage or 1) < 2 then
+		return 0, true
+	end
 	local lockLeft = Config.DEEP_ROD.unlockMinutes * 60 - DataService.playSeconds(player)
 	if lockLeft > 0 then
 		return math.ceil(lockLeft), true
+	end
+	if passes(player).NoRodTimer then
+		return 0, false
 	end
 	return math.max(0, (data.deepRodAt or 0) + Config.DEEP_ROD.cooldown - os.time()), false
 end
@@ -578,8 +615,12 @@ function FarmService.syncDeepRod(player: Player)
 	end
 	local now = os.time()
 	local unlockAt = now + math.max(0, math.ceil(Config.DEEP_ROD.unlockMinutes * 60 - DataService.playSeconds(player)))
+	if (data.shipStage or 1) < 2 then
+		unlockAt = now + 10 ^ 7 -- no Deep Rod yet: it comes with ship stage 2 (the Brig)
+	end
 	player:SetAttribute("DeepUnlockAt", unlockAt)
-	player:SetAttribute("DeepReadyAt", math.max(unlockAt, (data.deepRodAt or 0) + Config.DEEP_ROD.cooldown))
+	local cool = if passes(player).NoRodTimer then 0 else (data.deepRodAt or 0) + Config.DEEP_ROD.cooldown
+	player:SetAttribute("DeepReadyAt", math.max(unlockAt, cool))
 end
 
 -- The Abyss Rod (Floor 3 balcony): seconds until it can cast and why it can't yet
@@ -596,6 +637,9 @@ function FarmService.abyssRodWait(player: Player): (number, string?)
 	if lockLeft > 0 then
 		return math.ceil(lockLeft), "time"
 	end
+	if passes(player).NoRodTimer then
+		return 0, nil
+	end
 	return math.max(0, (data.abyssRodAt or 0) + Config.ABYSS_ROD.cooldown - os.time()), nil
 end
 
@@ -607,8 +651,46 @@ function FarmService.syncAbyssRod(player: Player)
 	local now = os.time()
 	local unlockAt = now + math.max(0, math.ceil(Config.ABYSS_ROD.unlockMinutes * 60 - DataService.playSeconds(player)))
 	player:SetAttribute("AbyssUnlockAt", unlockAt)
-	player:SetAttribute("AbyssReadyAt", math.max(unlockAt, (data.abyssRodAt or 0) + Config.ABYSS_ROD.cooldown))
+	local cool = if passes(player).NoRodTimer then 0 else (data.abyssRodAt or 0) + Config.ABYSS_ROD.cooldown
+	player:SetAttribute("AbyssReadyAt", math.max(unlockAt, cool))
 	player:SetAttribute("AbyssFloor", (data.floor or 1) >= 3)
+end
+
+-- Pay coins to take Config.ROD_SKIP.seconds off the Deep / Abyss Rod cooldown (a part-minute costs a part price)
+function FarmService.skipRod(player: Player, kind: any): (boolean, string?)
+	local data = DataService.get(player)
+	if not data or (kind ~= "deep" and kind ~= "abyss") then
+		return false, nil
+	end
+	local wait, locked
+	if kind == "abyss" then
+		local why
+		wait, why = FarmService.abyssRodWait(player)
+		locked = why ~= nil
+	else
+		wait, locked = FarmService.deepRodWait(player)
+	end
+	if locked then
+		return false, "This rod is still locked"
+	elseif wait <= 0 then
+		return false, "The rod is ready!"
+	end
+	local cut = math.min(Config.ROD_SKIP.seconds, wait)
+	local price = math.max(1, math.ceil(Stats.rodSkipPrice(data.bestDepth) * cut / Config.ROD_SKIP.seconds))
+	if data.coins < price then
+		return false, "Need " .. price .. " coins"
+	end
+	data.coins -= price
+	if kind == "abyss" then
+		data.abyssRodAt = (data.abyssRodAt or 0) - cut
+		FarmService.syncAbyssRod(player)
+	else
+		data.deepRodAt = (data.deepRodAt or 0) - cut
+		FarmService.syncDeepRod(player)
+	end
+	Analytics.event(player, "RodSkip", price, { rod = kind })
+	DataService.changed(player)
+	return true, if wait - cut <= 0 then "Rod ready!" else "-" .. math.floor(cut / 60) .. " min"
 end
 
 -- A Legendary or Mythic egg from the Abyss Rod's bottom zones (element = the zone's, or any)
@@ -922,6 +1004,7 @@ local function buyEgg(player: Player, i: number)
 	data.coins -= egg.price
 	s.pedestalEggs[i] = nil
 	Analytics.event(player, "BuyEgg", egg.price, { stars = egg.stars, variant = egg.v or "Normal" })
+	if _G.Earnaldo then _G.Earnaldo.milestone(player, "first egg bought") end
 	setCarrying(player, { sp = egg.sp, lvl = egg.lvl, stars = egg.stars, v = egg.v, perk = egg.perk, paid = egg.price })
 	FarmService.syncPedestals(player)
 	FarmService.tutorial(player, 2)
@@ -1113,7 +1196,7 @@ local function buyNest(player: Player, i: number)
 		return
 	end
 	local slot = Config.NEST_SLOTS[i]
-	if not slot or slot.sideBay or (slot.floor >= 2 and data.floor < slot.floor) then
+	if not slot or (slot.floor >= 2 and data.floor < slot.floor) or slot.stage > (data.shipStage or 1) then
 		return
 	end
 	local price = Stats.nestPrice(data.nestCount)
@@ -1330,6 +1413,7 @@ function FarmService.fuse(player: Player, uidA: any, uidB: any, extra: { any }?)
 	data.nests[tostring(nb)] = nil
 	data.totalFuses += 1
 	Analytics.event(player, "Fuse", child.lvl, { species = child.sp, stars = Stats.shownStars(child.sp, child.x6) })
+	if _G.Earnaldo then _G.Earnaldo.milestone(player, "fused monsters") end
 	MissionService.record(player, "fuse", 1)
 	FarmService.syncNest(player, na)
 	FarmService.syncNest(player, nb)

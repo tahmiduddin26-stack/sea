@@ -4,7 +4,7 @@
 
 local Config = {}
 
-Config.GAME_NAME = "Merge Sea Monsters"
+Config.GAME_NAME = "Fish and Merge Sea Animals"
 Config.DATASTORE_NAME = "TideTamers_v1"
 Config.AUTOSAVE_INTERVAL = 90
 -- Admin controls (AdminService) and the ADMIN tab: ONLY the accounts in ADMIN_IDS, in Studio and in
@@ -25,7 +25,7 @@ Config.UPPER_DECK_Y = 19 -- top of the quarterdeck (Floor 2)
 Config.SHIP_LENGTH = 168 -- big decks so nests, eggs and their name tags never crowd
 Config.SHIP_WIDTH = 68
 Config.ARENA_OFFSET = 110 -- ship centre -> arena centre, out to sea (starboard, ship-space X)
-Config.ARENA_OFFSET_Z = 40 -- ... and this far toward the stern, clear of the Deep Rod trench
+Config.ARENA_OFFSET_Z = 28 -- ... and this far toward the stern, clear of the Deep Rod trench (the small starter boat's pier leaves from here)
 Config.ARENA_RADIUS = 60 -- 60 is the most that fits here (Deep Rod trench walls ~62 away)
 -- Where things float in a fight, in studs from the arena's centre towards the ship (+) or away
 -- (-). Your team lines up near the ship side of the hole (rows of 4, each row further back),
@@ -52,9 +52,10 @@ Config.NEST_BAY_SPANS = { { -31, -16 }, { 24, 36.5 } }
 -- Nest slots on a ship (local to the ship: +X = starboard, -Z = bow towards the harbour).
 -- Nest IDs are saved. Keep existing entries in place and append new slots.
 Config.NEST_SLOTS = {
-	{ pos = Vector3.new(-18, 0, 0), floor = 1 },
-	{ pos = Vector3.new(0, 0, 0), floor = 1 },
-	{ pos = Vector3.new(18, 0, 0), floor = 1 },
+	-- the first three nests sit on the starter raft (Config.RAFT), beside the egg rod
+	{ pos = Vector3.new(-23, 0, -29.5), floor = 1 },
+	{ pos = Vector3.new(-15, 0, -29.5), floor = 1 },
+	{ pos = Vector3.new(-7, 0, -29.5), floor = 1 },
 	{ pos = Vector3.new(-18, 0, 18), floor = 1 },
 	{ pos = Vector3.new(0, 0, 18), floor = 1 },
 	{ pos = Vector3.new(18, 0, 18), floor = 1 },
@@ -76,6 +77,49 @@ for _, side in { -1, 1 } do
 		table.insert(Config.NEST_SLOTS, { pos = Vector3.new(x, 0, (span[1] + span[2]) / 2), floor = 1, sideBay = true })
 	end
 end
+-- The ship grows in stages (Config.SHIP_STAGES): a nest only exists once its section of the ship does.
+-- slot.stage = the ship stage that adds it: the raft's 3 nests are stage 1, the deck row at z 18 stage 2
+-- (6 nests), the middle deck (z 36) and the quarterdeck stage 3 (12), the poop deck stage 4 (16) and the
+-- side bays stage 5 (20).
+for i, slot in Config.NEST_SLOTS do
+	slot.stage = if i <= 3 then 1 elseif slot.sideBay then 5 elseif slot.floor == 3 then 4 elseif slot.floor == 2 or slot.pos.Z >= 30 then 3 else 2
+end
+-- Each ship stage lays its deck nests (slots 1-8) out fresh, so the ship doesn't just keep the raft's
+-- corner. (The quarterdeck, poop deck and side bay nests have their own decks and don't move.)
+-- Brig: a neat 3 x 2 block mid-deck. Brigantine and up: two rows of 4 across the wider deck.
+Config.NEST_LAYOUT = {
+	[2] = { Vector3.new(-16, 0, -14), Vector3.new(0, 0, -14), Vector3.new(16, 0, -14), Vector3.new(-16, 0, 2), Vector3.new(0, 0, 2), Vector3.new(16, 0, 2) },
+	-- two rows of 4 spread over the front and middle deck, and one row of 4 across the quarterdeck
+	-- (clear of both staircases; the old 4th quarterdeck nest sat under the poop deck)
+	[3] = {
+		Vector3.new(-24, 0, -16), Vector3.new(-8, 0, -16), Vector3.new(8, 0, -16), Vector3.new(24, 0, -16),
+		Vector3.new(-24, 0, 12), Vector3.new(-8, 0, 12), Vector3.new(8, 0, 12), Vector3.new(24, 0, 12),
+		Vector3.new(-24, 0, 63), Vector3.new(-10, 0, 63), Vector3.new(4, 0, 63), Vector3.new(16, 0, 63),
+	},
+}
+-- Egg mats from the Brig on: a neat row of 4 across the bow deck, between the two rods, and the Deep
+-- Rod's own mat right beside it. (On the raft, mats 1-2 sit at PEDESTAL_POS.)
+Config.PEDESTAL_LAYOUT = { Vector3.new(-16, 0, -34), Vector3.new(-8, 0, -34), Vector3.new(0, 0, -34), Vector3.new(8, 0, -34), Vector3.new(15, 0, -46) }
+function Config.pedestalPos(i: number, stage: number): Vector3
+	if stage >= 2 and Config.PEDESTAL_LAYOUT[i] then
+		return Config.PEDESTAL_LAYOUT[i]
+	end
+	return Config.PEDESTAL_POS[i]
+end
+-- where nest i sits on a ship of this stage (ship space; y = 0, the floor's height is added by the builder)
+function Config.nestPos(i: number, stage: number): Vector3
+	local slot = Config.NEST_SLOTS[i]
+	if slot.floor <= 2 and not slot.sideBay and stage >= 2 then
+		local layout = Config.NEST_LAYOUT[math.min(stage, 3)]
+		if layout[i] then
+			return layout[i]
+		end
+	end
+	return slot.pos
+end
+-- The starter raft (ship space, bow = -z): a little log raft round the egg rod with 3 nests and 2 egg mats
+Config.RAFT = { x0 = -41, x1 = 8, z0 = -55, z1 = -16 }
+Config.RAFT_SPAWN = Vector3.new(-11, 0, -37) -- where you stand on the raft
 Config.QUARTERDECK_Z = 54 -- the raised stern deck (Floor 2) starts here
 Config.MAST_POS = Vector3.new(0, 0, 36)
 Config.FLAG_COLORS = {
@@ -92,6 +136,7 @@ Config.FLAG_EMBLEMS = { "Plain", "Skull", "Swords", "Heart" }
 -- flat out is roughly +75% damage, casual tapping about +40%: worth it, but idle play still works.
 -- Bosses become ENRAGED at enrageAt of their health: a little stronger and faster (enrageAtk / enrageSpeed).
 Config.TAP = { share = 0.03, critChance = 0.1, critMult = 3, maxPerSecond = 8, rageMax = 50, superSeconds = 3, enrageAt = 0.25, enrageAtk = 1.2, enrageSpeed = 0.85 }
+Config.BATTLE_ASSISTS = { cooldown = 10, slashShare = 0.1, braceReduction = 0.15, braceWindow = 5 }
 Config.WALK_SPEED = 24 -- how fast a player runs: 1.5x Roblox's default of 16
 Config.START_NESTS = 3
 Config.NEST_REVEAL_MONSTERS = 3 -- the buyable nests appear once you own this many monsters
@@ -104,7 +149,7 @@ Config.COIN_SCALE = 100
 Config.NEST_BASE_PRICE = 1500 * Config.COIN_SCALE -- the cheapest a nest can ever be
 Config.NEST_MINUTES = 5 -- a nest costs about this many minutes of battle coins at its stage (see Stats.nestPrice)
 
-Config.WINCH_POS = Vector3.new(-24, 0, -40) -- the fishing rod, casting over the port rail
+Config.WINCH_POS = Vector3.new(-31, 0, -48) -- the fishing rod, casting over the port rail
 -- The rod dives to the bottom of its trench. Zone weights still define the catch pool, with
 -- Egg Luck favoring the deeper pools and steering gates affecting the catch's rarity.
 Config.FISH_ZONES = {
@@ -162,6 +207,9 @@ Config.ABYSS_ROD = {
 	perZone = 0.55,
 	pedestal = Vector3.new(8, 0, 92),
 }
+-- Pay coins to shorten a rod's cooldown: each payment takes `seconds` off. The price follows income
+-- (a fraction of one minute of coins at your best depth) so it stays cheap at every stage.
+Config.ROD_SKIP = { seconds = 60, incomeShare = 0.35, minPrice = 50 }
 -- The Divine Tide Sovereign: the rarest catch in the game, Abyss Rod only. Chance per cast by the
 -- catch pool (about 1 in 500 casts overall; the Heart of the Trench is best). Gate luck does
 -- not change it.
@@ -211,7 +259,8 @@ Config.PERKS = {
 }
 Config.PERK_ORDER = { "Frost", "Venom", "Bubble", "Leech", "Lucky" }
 Config.ABYSS_PERK_ORDER = { "Frost", "Venom", "Bubble", "Leech", "Lucky", "Thorns", "SecondWind", "Barnacle", "Thorns", "SecondWind", "Barnacle" } -- new perks twice as likely
-Config.PEDESTAL_POS = { Vector3.new(-8, 0, -36), Vector3.new(4, 0, -36), Vector3.new(16, 0, -36), Vector3.new(-2, 0, -24), Vector3.new(10, 0, -24) }
+-- 1-2 are the raft's egg mats (stage 1); 3-4 arrive with the ship (stage 2); 5 is the Deep Rod's (stage 3)
+Config.PEDESTAL_POS = { Vector3.new(-13, 0, -43), Vector3.new(-7.5, 0, -43), Vector3.new(12, 0, -46), Vector3.new(12, 0, -28), Vector3.new(16, 0, -36) }
 Config.SPAWN_POS = Vector3.new(0, 0, 27) -- where you stand when you join
 -- Deck cannons (Ship Workshop > Cannons): level L puts cannon pairs at the first L entries of
 -- CANNON_Z (one on each rail, CANNON_X from the centre line) on a raised mount of CANNON_BASE studs,
@@ -281,6 +330,22 @@ Config.UPGRADES = {
 -- The Shipwright (board on your deck): 12 tiers, each one adds something to the ship's looks and
 -- a small permanent bonus. Tier N unlocks once you have cleared stage 2N - 2 and costs about
 -- SHIPWRIGHT.minutes of battling coins at the stage you can first buy it (a coin sink that scales).
+-- Ship stages: "Upgrade Ship" (the board at the quarterdeck stairs, and a pop-up when you can afford it)
+-- replaces buying floors. Each upgrade swaps in a grander hull (Blender models, assets/ships/build_ships.py)
+-- and opens what it says: stage 2 = the quarterdeck (Floor 2), stage 3 = the poop deck (Floor 3) and the
+-- Abyss Rod balcony, stages 4-5 = more battle coins. Needs: fuses, best depth (`depth`) and coins
+-- (`coins` fixed, or `minutes` of battle income at `depth`). The hull is a shell round the deck.
+-- `stern` = z where this stage's hull ends (ship space, bow at -z). The boat starts SMALL: just the bow
+-- with the egg rod, a few nests and pedestals, and the boarding ramp and fight pier. Each upgrade adds a
+-- section and the things that live on it.
+Config.RAFT_BOW = -50 -- the stage 1 raft starts here (ship space, bow = -z); stage 2 adds the real bow in front of it
+Config.SHIP_STAGES = {
+	{ name = "Raft", asset = 81984307394655, stern = Config.RAFT.z1, perk = "A little log raft: the egg rod and 3 nests" },
+	{ name = "Brig", asset = 120476889403833, stern = 36.5, fuses = 1, depth = 0, coins = 0, perk = "A real ship! 6 nests, the Deep Rod, a mast and more egg mats" },
+	{ name = "Brigantine", asset = 71445100421417, stern = 84.6, floor = 2, fuses = 10, depth = 0, coins = 20000 * Config.COIN_SCALE, perk = "Twice the deck: 12 nests, cannons, a quarterdeck, +15% coins" },
+	{ name = "Galleon", asset = 77802433403694, stern = 84.6, floor = 3, fuses = 40, depth = 45, minutes = 8, perk = "Poop Deck: 16 nests, +20% coins, the Abyss Rod" },
+	{ name = "Flagship", asset = 92490850390350, stern = 84.6, fuses = 80, depth = 90, minutes = 12, coinBonus = 0.2, perk = "Side decks: 20 nests, +20% more coins" },
+}
 Config.SHIPWRIGHT = { coinPerTier = 0.05, hatchPerTier = 0.03, minutes = 10 }
 Config.SHIP_TIERS = {
 	"Lantern Posts", "Brass Rails", "Pennant Flags", "Dragon Figurehead", "Golden Star Sail", "Cannon Deck",
@@ -581,21 +646,22 @@ Config.STAGES = {
 Config.FINAL_BOSS = "Maw"
 Config.ENEMIES = {
 	-- `mini` = the dressed-up model and name used when this mob is a stage's mini boss
-	Crab = { name = "Crab", element = "Coral", scale = 1.1, mini = "CrabMini" },
-	Puffer = { name = "Puffer", element = "Tide", scale = 1.0, mini = "PufferMini" },
-	Gull = { name = "Sea Gull", element = "Storm", scale = 1.0, mini = "GullMini" },
+	-- sizes vary on purpose: small fliers and puffers, mid crabs and urchins, big squids and skelefish
+	Crab = { name = "Crab", element = "Coral", scale = 1.0, mini = "CrabMini" },
+	Puffer = { name = "Puffer", element = "Tide", scale = 0.8, mini = "PufferMini" },
+	Gull = { name = "Sea Gull", element = "Storm", scale = 0.8, mini = "GullMini" },
 	Urchin = { name = "Urchin", element = "Abyss", scale = 1.0, mini = "UrchinMini" },
-	Squid = { name = "Squid", element = "Abyss", scale = 1.1, mini = "SquidMini" },
-	Skelefish = { name = "Skelefish", element = "Storm", scale = 1.1, mini = "SkelefishMini" },
+	Squid = { name = "Squid", element = "Abyss", scale = 1.3, mini = "SquidMini" },
+	Skelefish = { name = "Skelefish", element = "Storm", scale = 1.3, mini = "SkelefishMini" },
 	CrabMini = { name = "Ironshell Crab", element = "Coral", scale = 1.1 },
 	PufferMini = { name = "King Puff", element = "Tide", scale = 1.0 },
 	UrchinMini = { name = "Urchin Overlord", element = "Abyss", scale = 1.0 },
 	GullMini = { name = "Storm Gull", element = "Storm", scale = 1.0 },
 	SquidMini = { name = "Ink Baron", element = "Abyss", scale = 1.1 },
 	SkelefishMini = { name = "Bone Reaper", element = "Storm", scale = 1.1 },
-	Clawbeard = { name = "Captain Clawbeard", element = "Coral", scale = 2.6, boss = true },
-	Hammerjaw = { name = "Hammerjaw", element = "Tide", scale = 2.6, boss = true },
-	GhostCaptain = { name = "Ghost Captain", element = "Abyss", scale = 2.6, boss = true },
+	Clawbeard = { name = "Captain Clawbeard", element = "Coral", scale = 3.4, boss = true },
+	Hammerjaw = { name = "Hammerjaw", element = "Tide", scale = 3.4, boss = true },
+	GhostCaptain = { name = "Ghost Captain", element = "Abyss", scale = 3.4, boss = true },
 	Maw = { name = "Maw, the Abyss King", element = "Abyss", scale = 1.3, boss = true },
 }
 
@@ -644,6 +710,8 @@ Config.GAMEPASSES = {
 	FastBattle = { id = 2096773204, price = 30, name = "x2 Battle Speed", desc = "Unlocks the x2 battle speed toggle." },
 	ExtraPedestal = { id = 2092505182, price = 5, name = "Fast Reel", desc = "Rods reel 20% faster", reelSpeedBonus = 0.2 },
 	DoubleLuck = { id = 2093183555, price = 50, name = "x2 Luck", desc = "Double egg luck and fuse luck forever." },
+	-- the Deep and Abyss Rods never need to cool down
+	NoRodTimer = { id = 2099161936, price = 5, name = "No Rod Timers", desc = "Deep and Abyss Rods never wait to cast." },
 }
 Config.PRODUCTS = {
 	StarterPack = { id = 3734236479, price = 35, name = "Starter Pack", desc = "A Lv3 Kelpdrake, " .. (5 * Config.COIN_SCALE) .. "K coins and 50 pearls." },
@@ -669,6 +737,7 @@ Config.STORE_ICONS = {
 	FastBattle = "rbxassetid://84081021718145",
 	ExtraPedestal = "rbxassetid://107902905956530",
 	DoubleLuck = "rbxassetid://74834594009844",
+	NoRodTimer = "rbxassetid://86025607503040",
 	Luck30 = "rbxassetid://78112106934758",
 	StarterPack = "rbxassetid://104199940950385",
 	FuseLuck = "rbxassetid://83171630655834",
@@ -769,10 +838,20 @@ Config.CODES = {
 -- Team: how many monsters go out to fight (the rest stay on deck)
 ---------------------------------------------------------------------------
 Config.TEAM_START = 3
-Config.TEAM_MAX = 6 -- a team never has more than this many (3 to start, 3 slots to buy)
--- 4th..6th slot: 12 minutes of income at stages 2, 6, 10 (Stats.stagePrice). One price per slot to
--- buy, so there is nothing left to sell once the team is at TEAM_MAX.
-Config.TEAM_SLOT_PRICES = { 26000, 650000, 14000000 }
+Config.TEAM_MAX = 10 -- a team never has more than this many (3 to start, 7 slots to buy)
+-- 4th..6th slot: 12 minutes of income at stages 2, 6, 10 (Stats.stagePrice); 7th..10th keep stepping
+-- about x20 so each one is a late-game goal. One price per slot, so nothing is left to sell at TEAM_MAX.
+Config.TEAM_SLOT_PRICES = { 26000, 650000, 14000000, 280000000, 5500000000, 110000000000, 2000000000000 }
+-- Bigger teams: past 6 fighters, normal depths bring more enemies per wave (each paying less, so a wave
+-- pays the same) and single bosses get more HP, so a full team still has a fair fight.
+Config.BIG_TEAM = {
+	from = 6, -- team sizes above this scale the fight
+	wavePerFighter = 0.75, -- extra wave enemies per fighter past `from` (10 fighters: 3 + 3 = 6)
+	bossHpPerFighter = 0.15, -- boss / mini-boss HP per fighter past `from` (10 fighters: x1.6)
+	atkPerWaveEnemy = 0.05, -- enemy attack per extra wave enemy
+}
+-- Big enemies: some ordinary wave enemies come out larger and tougher, and pay more
+Config.BIG_ENEMY = { chance = 1 / 6, scale = 1.5, hp = 2.5, coins = 2 }
 for i, p in Config.TEAM_SLOT_PRICES do
 	Config.TEAM_SLOT_PRICES[i] = p * Config.COIN_SCALE -- coin inflation (was missing: slots cost 0.12 min of income, not 12)
 end
@@ -944,6 +1023,9 @@ Config.DAILY_PEARLS = { 10, 15, 20, 30, 40, 60, 100 } -- by streak day
 Config.GROUP_ID = 865496476 -- the owning group (the Gift Chest has a plain "Join the Crew" button, no reward)
 Config.FRIEND_BOOST = 0.1 -- +10% battle coins for each friend in your server
 Config.FRIEND_BOOST_MAX = 3
+-- Daily "Invite a friend" task: a prompt after `afterSeconds` in the server; sending an invite once a day
+-- gives x2 coins and x2 luck (egg + fuse) for `boostSeconds`
+Config.INVITE_TASK = { afterSeconds = 300, boostSeconds = 600, mult = 2 }
 -- Tide Rebirth (the Whirlpool in town): after a deep climb you can start the climb again for a permanent
 -- bonus. The first needs `firstDepth`, each later one `perRebirth` more depth (never past the Maw). A rebirth
 -- sends coins and best depth back to the start; monsters, the Index, pearls, spells, upgrades and ships stay.
@@ -972,8 +1054,9 @@ Config.QUESTS = {
 		cove = { label = "Play Crab Cove %d times", minutes = 8, pearls = 8 },
 		dig = { label = "Dig up %d treasures", minutes = 6, pearls = 8 },
 		lighthouse = { label = "Lighthouse chests to open: %d", minutes = 8, pearls = 8 },
+		dive = { label = "Finish Cave Rush", minutes = 6, pearls = 8 },
 	},
-	order = { "kills", "hatch", "fuse", "fish", "sell", "boss", "cove", "dig", "lighthouse" },
+	order = { "kills", "hatch", "fuse", "fish", "sell", "boss", "cove", "dig", "lighthouse", "dive" },
 }
 Config.REBIRTH = { firstDepth = 60, perRebirth = 15, max = 10, coinBonus = 0.4, pearlsPerMark = 40, eggStars = 2 }
 -- Badges (0 = not created yet). Create them in Creator Hub > Badges and paste the ids here.
@@ -1061,6 +1144,19 @@ Config.SOUNDS = {
 	Splash = 104709010652844,
 	Music = 134974519506522,
 	BattleMusic = 93283679745792,
+	-- Cave Rush (assets/audio, ElevenLabs flow "Cave Dive SFX")
+	DiveBoost = 96705504045268,
+	DiveRing = 81912259358825,
+	DiveGem = 113757119468169,
+	DiveAir = 108640365944176,
+	DivePerfect = 126578250211835,
+	DiveCombo = 98446253152682,
+	DiveBonk = 86800995336233,
+	DiveCount = 124136232578900,
+	DiveGo = 125763737870730,
+	DiveTheme = 91464946586965,
+	DiveSprint = 88946400075168,
+	DiveMusic = 78770875200886,
 }
 
 return Config

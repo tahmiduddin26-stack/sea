@@ -12,8 +12,10 @@ local EVENTS = {
 	"Snapshot", -- S->C full data snapshot
 	"Toast", -- S->C (text, color?)
 	"Announce", -- S->all (text, color?) a server-wide brag: "X hatched a RAINBOW Kraken King!"
+	"ShipStage", -- S->owner (stage, name) your ship just grew into a new stage
 	"Battle", -- S->all (ownerUserId, kind, payload) battle beats so everyone can watch
 	"FishingDive", -- C->S steering direction, S->owner gate results
+	"CaveDive", -- C->S steering, S->owner cave run state
 	"Reveal", -- S->C (kind "hatch"|"fuse", monster info) big reveal card
 	"Tutorial", -- S->C (step) tutorial moved on
 	"IntroSeen", -- C->S intro cinematic finished (or skipped)

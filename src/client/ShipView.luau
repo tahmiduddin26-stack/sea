@@ -400,6 +400,11 @@ local function watch(anchor: BasePart, kind: string)
 		end
 	end
 	anchor.AttributeChanged:Connect(refresh)
+	-- the ship's layout changes when it grows: a moved nest rebuilds its monster / egg in the new spot
+	anchor:GetPropertyChangedSignal("CFrame"):Connect(function()
+		slot.sig = ""
+		task.defer(refresh)
+	end)
 	refresh()
 end
 
@@ -447,6 +452,9 @@ local function filterPrompts()
 			local Hud = require(script.Parent.Hud) :: any
 			if buyable then
 				Hud.toast("Nests full! Buy another nest (the Buy Nest tags on the empty nests) or FUSE monsters to free one", C.Coral)
+			elseif snap and Config.SHIP_STAGES[(snap.shipStage or 1) + 1] then
+				-- every nest this ship has is taken: a bigger ship brings more
+				Hud.toast("Nests full! UPGRADE YOUR SHIP for more nests, or FUSE monsters to free one", C.Coral)
 			else
 				Hud.toast("Nests full! FUSE or sell monsters to free a nest", C.Coral)
 			end

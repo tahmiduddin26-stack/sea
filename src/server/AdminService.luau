@@ -138,8 +138,35 @@ function AdminService.run(player: Player, arg: any): (boolean, string?)
 		data.shipTier = math.clamp(n, 0, #Config.SHIP_TIERS)
 	elseif cmd == "Floor2" then
 		data.floor = 2
+		data.shipStage = math.max(data.shipStage or 1, 2)
 	elseif cmd == "Floor3" then
 		data.floor = 3
+		data.shipStage = math.max(data.shipStage or 1, 3)
+		FarmService.syncAbyssRod(player)
+	elseif cmd == "ShipNext" then
+		-- testing: the next ship stage for free, with the real growth animation
+		local nextStage = (data.shipStage or 1) + 1
+		local s = Config.SHIP_STAGES[nextStage]
+		if not s then
+			return false, "Already a Flagship"
+		end
+		data.shipStage = nextStage
+		if s.floor then
+			data.floor = math.max(data.floor or 1, s.floor)
+		end
+		local Remotes = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Remotes)
+		Remotes.event("ShipStage"):FireClient(player, nextStage, s.name)
+		task.wait(0.15)
+		FarmService.syncAbyssRod(player)
+		refresh(player)
+		return true, "Ship upgraded to " .. s.name
+	elseif cmd == "Fuses" then
+		-- testing: set the lifetime fuse count (ship upgrades need fuses)
+		data.totalFuses = n
+	elseif cmd == "ShipStage" then
+		-- testing: set the ship stage (1-5); floors follow
+		data.shipStage = math.clamp(n, 1, #Config.SHIP_STAGES)
+		data.floor = math.min(data.shipStage, 3)
 		FarmService.syncAbyssRod(player)
 	elseif cmd == "Intro" then
 		-- the client plays the intro as soon as it sees introSeen go false
@@ -153,6 +180,14 @@ function AdminService.run(player: Player, arg: any): (boolean, string?)
 		FarmService.syncDeepRod(player)
 		refresh(player)
 		return true, "Deep Rod unlocked and ready"
+	elseif cmd == "RodCooldown" then
+		-- testing: both rods just cast (full cooldown), to try the coin skip
+		data.playSeconds = math.max(data.playSeconds or 0, Config.DEEP_ROD.unlockMinutes * 60)
+		data.deepRodAt = os.time()
+		FarmService.syncDeepRod(player)
+		FarmService.syncAbyssRod(player)
+		refresh(player)
+		return true, "Rods on cooldown"
 	elseif cmd == "AbyssRod" then
 		-- Abyss Rod ready now: Floor 3, the 2 hours counted as played, no cooldown
 		data.floor = math.max(data.floor or 1, 3)

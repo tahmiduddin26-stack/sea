@@ -83,6 +83,21 @@ local function buildGuns()
 	world.ChildAdded:Connect(function(m)
 		task.defer(watch, m)
 	end)
+	-- a gun only shows while its ship has the Cannon Gallery (it arrives with ship stage 3)
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for key, g in guns do
+				local idx, side = string.match(key, "^(%d+):(%a+)$")
+				local ship = world:FindFirstChild("Ship" .. tostring(idx))
+				local has = ship ~= nil and ship:FindFirstChild("CannonGame" .. tostring(side), true) ~= nil
+				local want = if has then fxFolder else nil
+				if g.rig.model.Parent ~= want then
+					g.rig.model.Parent = want
+				end
+			end
+		end
+	end)
 end
 
 function CrateView.gun(ship: number, side: string): Gun?

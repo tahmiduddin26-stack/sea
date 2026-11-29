@@ -18,6 +18,7 @@ local ExtrasService = require(script.Parent.ExtrasService)
 local AdminService = require(script.Parent.AdminService)
 local Analytics = require(script.Parent.Analytics)
 local MiniGameService = require(script.Parent.MiniGameService)
+local CaveDiveService = require(script.Parent.CaveDiveService)
 local LighthouseService = require(script.Parent.LighthouseService)
 local CrateService = require(script.Parent.CrateService)
 
@@ -82,27 +83,22 @@ function ShopService.syncBoards(player: Player)
 	-- (Egg Luck, Fast Reel and the Shipwright are bought at the Dockyard in town, not from boards)
 	-- Floor 2
 	do
+		-- Upgrade Ship: the next hull stage, what it still needs and its price
 		local title, value, price = ensureBoardGui(ship.boards.Floor)
-		title.Text = if data.floor >= 2 then "Unlock Floor 3" else "Unlock Floor 2"
-		if data.floor >= 3 then
-			title.Text = "Floors"
-			value.Text = "All unlocked! +35% coins"
+		local stage = FarmService.shipStage(player) + 1
+		local s = Config.SHIP_STAGES[stage]
+		if not s then
+			title.Text = "Flagship"
+			value.Text = "Fully upgraded!"
 			price.Text = ""
-		elseif data.floor >= 2 then
-			-- Floor 3 (the poop deck): needs fuses, a cleared stage and a pile of coins
-			if data.bestDepth < Config.FLOOR3.depth then
-				value.Text = "Clear stage " .. (Config.FLOOR3.depth // Config.STAGE_LENGTH)
-				price.Text = Format.abbrev(Stats.floor3Price()) .. " Coins"
-			else
-				value.Text = "Fuses " .. math.min(data.totalFuses, Config.FLOOR3.fuses) .. "/" .. Config.FLOOR3.fuses
-				price.Text = Format.abbrev(Stats.floor3Price()) .. " Coins"
-			end
 		else
-			value.Text = "Fuses " .. math.min(data.totalFuses, Config.FLOOR2.fuses) .. "/" .. Config.FLOOR2.fuses
-			price.Text = Format.abbrev(Config.FLOOR2.coins) .. " Coins"
+			title.Text = "Upgrade: " .. s.name
+			value.Text = Stats.shipStageBlock(stage, data.bestDepth, data.totalFuses) or s.perk
+			local p = Stats.shipStagePrice(stage)
+			price.Text = if p <= 0 then "FREE!" else Format.abbrev(p) .. " Coins"
 		end
 	end
-	local icons = { Floor = if data.floor >= 3 then Config.ICONS.Gift else Config.ICONS.Lock }
+	local icons = { Floor = if FarmService.shipStage(player) >= #Config.SHIP_STAGES then Config.ICONS.Gift else Config.ICONS.Shop }
 	for id, b in ship.boards do
 		local gui = b:FindFirstChild("Gui")
 		local icon = gui and gui:FindFirstChild("Icon") :: ImageLabel?
@@ -142,43 +138,37 @@ local function upgrade(player: Player, id: string)
 		data.shipTier = tier
 		Analytics.event(player, "ShipTier", tier)
 		toast(player, Config.SHIP_TIERS[tier] .. "! +" .. math.floor(Config.SHIPWRIGHT.coinPerTier * 100) .. "% coins, " .. math.floor(Config.SHIPWRIGHT.hatchPerTier * 100) .. "% faster hatching", Color3.fromRGB(90, 220, 120))
-	elseif id == "Floor" and data.floor >= 2 then
-		if data.floor >= 3 then
-			return
-		end
-		if data.bestDepth < Config.FLOOR3.depth then
-			toast(player, "Clear stage " .. (Config.FLOOR3.depth // Config.STAGE_LENGTH) .. " to unlock Floor 3", Color3.fromRGB(255, 200, 60))
-			return
-		end
-		if data.totalFuses < Config.FLOOR3.fuses then
-			toast(player, "Fuse " .. (Config.FLOOR3.fuses - data.totalFuses) .. " more times to unlock", Color3.fromRGB(255, 200, 60))
-			return
-		end
-		local price = Stats.floor3Price()
-		if data.coins < price then
-			toast(player, "Need " .. Format.abbrev(price) .. " coins", Color3.fromRGB(255, 90, 90))
-			return
-		end
-		Analytics.tag(player, "Shop", "Floor3")
-		data.coins -= price
-		Analytics.event(player, "UnlockFloor3", 1)
-		data.floor = 3
-		player:SetAttribute("AbyssFloor", true) -- the Abyss Rod's balcony is up here (FarmService.syncAbyssRod)
-		toast(player, "Poop Deck unlocked! 4 more nests, +20% coins and the Abyss Rod", Color3.fromRGB(90, 220, 120))
 	elseif id == "Floor" then
-		if data.totalFuses < Config.FLOOR2.fuses then
-			toast(player, "Fuse " .. (Config.FLOOR2.fuses - data.totalFuses) .. " more times to unlock", Color3.fromRGB(255, 200, 60))
+		-- Upgrade Ship (replaces buying floors): the next Config.SHIP_STAGES stage
+		local stage = FarmService.shipStage(player) + 1
+		local s = Config.SHIP_STAGES[stage]
+		local block = Stats.shipStageBlock(stage, data.bestDepth, data.totalFuses)
+		if block then
+			toast(player, block .. (if s then " to upgrade to a " .. s.name else ""), Color3.fromRGB(255, 200, 60))
 			return
 		end
-		if data.coins < Config.FLOOR2.coins then
-			toast(player, "Need " .. Format.abbrev(Config.FLOOR2.coins) .. " coins", Color3.fromRGB(255, 90, 90))
+		local price = Stats.shipStagePrice(stage)
+		if data.coins < price then
+			toast(player, "Need " .. Format.abbrev(price) .. " coins for the " .. s.name, Color3.fromRGB(255, 90, 90))
 			return
 		end
-		Analytics.tag(player, "Shop", "Floor2")
-		data.coins -= Config.FLOOR2.coins
-		Analytics.event(player, "UnlockFloor2", 1)
-		data.floor = 2
-		toast(player, "Quarterdeck unlocked! More nests and +15% coins", Color3.fromRGB(90, 220, 120))
+		Analytics.tag(player, "Shop", "Ship" .. stage)
+		data.coins -= price
+		Analytics.event(player, "ShipStage", stage)
+		data.shipStage = stage
+		if s.floor then
+			data.floor = math.max(data.floor or 1, s.floor)
+			if s.floor >= 3 then
+				player:SetAttribute("AbyssFloor", true) -- the Abyss Rod's balcony is up here (FarmService.syncAbyssRod)
+			end
+		end
+		toast(player, s.name .. "! " .. s.perk, Color3.fromRGB(90, 220, 120))
+		-- tell the client first, so it is ready to animate the new sections as they arrive
+		Remotes.event("ShipStage"):FireClient(player, stage, s.name)
+		task.wait(0.15)
+		FarmService.syncAll(player)
+		FarmService.syncAbyssRod(player)
+		Remotes.event("Announce"):FireAllClients(player.DisplayName .. "'s ship grew into a " .. s.name .. "!", Color3.fromRGB(255, 205, 60))
 	else
 		local lvl = data.upgrades[id]
 		local p = Stats.upgradePrice(id, lvl)
@@ -194,6 +184,7 @@ local function upgrade(player: Player, id: string)
 		data.coins -= p
 		data.upgrades[id] = lvl + 1
 		Analytics.event(player, "Upgrade", lvl + 1, { upgrade = id })
+		if _G.Earnaldo then _G.Earnaldo.milestone(player, "first upgrade") end
 		toast(player, Config.UPGRADES[id].name .. " upgraded!", Color3.fromRGB(90, 220, 120))
 	end
 	FarmService.syncAll(player)
@@ -239,7 +230,7 @@ local handlers: { [string]: (Player, any) -> (boolean, string?) } = {
 	end,
 	ShipFlag = function(player, arg)
 		local ship = FarmService.shipOf(player)
-		local station = ship and ship.model:FindFirstChild("FlagStation") :: BasePart?
+		local station = ship and ship.model:FindFirstChild("FlagStation", true) :: BasePart?
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if FarmService.inTutorial(player) or not ship or not station or not root or (root.Position - station.Position).Magnitude > 14 then
 			return false, "Visit the flag station on your ship"
@@ -268,6 +259,10 @@ local handlers: { [string]: (Player, any) -> (boolean, string?) } = {
 	MiniStart = function(player, arg)
 		return MiniGameService.start(player, arg)
 	end,
+	CaveDiveStart = CaveDiveService.start,
+	CaveDiveVisit = CaveDiveService.visit,
+	CaveDiveLeave = CaveDiveService.leave,
+	CaveDiveClaim = CaveDiveService.claim,
 	MiniFinish = function(player, arg)
 		return MiniGameService.finish(player, arg)
 	end,
@@ -441,6 +436,18 @@ local handlers: { [string]: (Player, any) -> (boolean, string?) } = {
 	Daily = function(player)
 		return ExtrasService.claimDaily(player)
 	end,
+	-- the "Upgrade Ship" pop-up (the board's prompt does the same)
+	ShipUpgrade = function(player)
+		local before = FarmService.shipStage(player)
+		upgrade(player, "Floor")
+		return FarmService.shipStage(player) > before, nil
+	end,
+	SkipRod = function(player, arg)
+		return FarmService.skipRod(player, arg)
+	end,
+	InviteSent = function(player, arg)
+		return ExtrasService.inviteSent(player, arg)
+	end,
 	SpellCombine = function(player, arg)
 		return ExtrasService.combineSpells(player, arg)
 	end,
@@ -497,6 +504,9 @@ function ShopService.init()
 	Remotes.func("Action").OnServerInvoke = function(player, name, arg)
 		if typeof(name) ~= "string" or not DataService.isLoaded(player) then
 			return false, nil
+		end
+		if player:GetAttribute("InCaveDive") and name ~= "CaveDiveLeave" then
+			return false, "Return to town first"
 		end
 		-- light rate limit
 		local now = os.clock()

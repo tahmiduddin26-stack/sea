@@ -18,6 +18,7 @@ local MissionView = {}
 local C = UI.Colors
 
 local LABEL = {
+	visitCave = "Visit Cave Rush in town",
 	fish = "Fish up %d eggs",
 	hatch = "Hatch %d monsters",
 	fuse = "Fuse %d times",
@@ -40,6 +41,8 @@ function MissionView.init(screen: ScreenGui)
 	local header = UI.plank({ Text = "MISSIONS", Color = C.Plank, MaxText = 18, TextColor = C.Brass, Size = UDim2.fromOffset(160, 28), Position = UDim2.fromOffset(0, 0), Parent = holder })
 	local arrow = UI.label({ Text = "▼", MaxText = 16, Stroke = 0, TextColor3 = C.Gold, Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -26, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 5, Parent = header })
 	local toggleBtn = UI.new("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = header })
+	local badge = UI.label({ Name = "NewMission", Text = "+1", MaxText = 21, TextColor3 = C.White, BackgroundTransparency = 0, BackgroundColor3 = C.Coral, Size = UDim2.fromOffset(35, 29), Position = UDim2.new(1, 5, 0, -5), ZIndex = 7, Visible = false, Parent = header })
+	UI.corner(15).Parent = badge
 
 	local rows: { [number]: { frame: Frame, fill: Frame, count: TextLabel, title: TextLabel, reward: TextLabel, id: number, shown: number } } = {}
 	local expanded = Platform.mode() == "key"
@@ -55,7 +58,8 @@ function MissionView.init(screen: ScreenGui)
 		compact = Platform.mode() == "touch"
 		-- opened on a phone there is room for bigger rows (the closed board is just the header)
 		rowH, gap = if compact then 46 else ROW_H, if compact then 5 else GAP
-		local H = if expanded then Config.MISSIONS.count * (rowH + gap) + 34 else 30
+		local list = State.snapshot and State.snapshot.missions or {}
+		local H = if expanded then #list * (rowH + gap) + 34 else 30
 		-- narrow so it doesn't run across the screen, with real gaps between the rows
 		holder.Size = UDim2.fromOffset(if compact then 230 else 268, H)
 		if compact then
@@ -67,17 +71,25 @@ function MissionView.init(screen: ScreenGui)
 			header.Position = UDim2.new(0, 0, 1, -28)
 		else
 			arrow.Text = if expanded then "▲" else "▼"
-			holder.AnchorPoint = Vector2.new(0, 1)
-			holder.Position = UDim2.new(0, 14, 0.5, -34)
+			-- Extra missions grow downward once the board reaches the top safe margin.
+			-- Leave space for Roblox's controls and the admin tab above the header.
+			holder.AnchorPoint = Vector2.zero
+			local top = math.max(76, Platform.designSize().Y * 0.5 - 34 - H)
+			holder.Position = UDim2.fromOffset(14, top)
 			header.Position = UDim2.fromOffset(0, 0)
 		end
 	end
 	layout()
+	hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
 
 	local function build(i: number, m: any)
 		-- phones: rows stack from the top of the board down to the header at the bottom
 		local f = UI.panel({ Size = UDim2.new(1, 0, 0, rowH), Position = UDim2.fromOffset(0, (if compact then 0 else 34) + (i - 1) * (rowH + gap)), Radius = 14, Parent = holder })
 		local title = UI.label({ Text = label(m), Stroke = 0, TextColor3 = C.Ink, MaxText = if compact then 22 else 17, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -60, 0, if compact then 26 else 22), Position = UDim2.fromOffset(10, if compact then 3 else 3), Parent = f })
+		if m.kind == "visitCave" then
+			f.BackgroundColor3 = C.Gold
+			title.TextColor3 = C.Deep
+		end
 		local count = UI.label({ Text = "", Stroke = 0, TextColor3 = C.Deep, MaxText = if compact then 22 else 17, TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.fromOffset(52, if compact then 26 else 22), Position = UDim2.new(1, -58, 0, 3), Parent = f })
 		-- the bar sits well below the words so the two never touch
 		local bar = UI.new("Frame", { BackgroundColor3 = Color3.fromRGB(205, 182, 138), BorderSizePixel = 0, Size = UDim2.new(1, -20, 0, if compact then 10 else 12), Position = UDim2.fromOffset(10, if compact then 33 else 34), Parent = f }, { UI.corner(6), UI.stroke(2) })
@@ -103,6 +115,11 @@ function MissionView.init(screen: ScreenGui)
 			layout()
 		end
 		local list = snap.missions or {}
+		badge.Visible = false
+		for _, mission in list do
+			if mission.kind == "visitCave" then badge.Visible = true break end
+		end
+		layout()
 		-- on phones the board shares the bottom with the fuse tray: step aside while it is open
 		local Hud = require(script.Parent.Hud) :: any
 		holder.Visible = snap.tutorial >= Config.TUTORIAL_DONE and #list > 0 and not (compact and Hud.fuseOpen)
@@ -114,7 +131,7 @@ function MissionView.init(screen: ScreenGui)
 			end
 			return
 		end
-		for i = 1, Config.MISSIONS.count do
+		for i = 1, math.max(#list, Config.MISSIONS.count + 1) do
 			local m = list[i]
 			local row = rows[i]
 			if not m then

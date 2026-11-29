@@ -83,7 +83,21 @@ function MissionService.ensure(player: Player)
 		return
 	end
 	local added = false
-	while #data.missions < Config.MISSIONS.count do
+	if not data.caveVisited then
+		local exists = false
+		for _, mission in data.missions do
+			if mission.kind == "visitCave" then exists = true break end
+		end
+		if not exists then
+			table.insert(data.missions, 1, {
+				id = -100, kind = "visitCave", target = 1, progress = 0,
+				coins = math.max(100, math.floor(Stats.coinsPerMinute(data.bestDepth) / 50) * 50),
+				pearls = 5,
+			})
+			added = true
+		end
+	end
+	while #data.missions < Config.MISSIONS.count + (if data.caveVisited then 0 else 1) do
 		local m = newMission(data)
 		if not m then
 			break
@@ -97,6 +111,7 @@ function MissionService.ensure(player: Player)
 end
 
 local LABEL = {
+	visitCave = "Visit Cave Rush in town",
 	fish = "Fish up %d eggs",
 	hatch = "Hatch %d monsters",
 	fuse = "Fuse %d times",
@@ -129,7 +144,7 @@ local function questTarget(kind: string, stage: number, bestDepth: number): numb
 	elseif kind == "cove" or kind == "dig" then
 		return 2
 	end
-	return 1 -- lighthouse
+	return 1 -- lighthouse or Cave Rush
 end
 
 -- make sure today's three quests exist (a new UTC day brings a new set)

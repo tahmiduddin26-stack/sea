@@ -32,6 +32,10 @@ export type Ship = {
 	quarterBarrier: BasePart,
 	floor3Barrier: BasePart, -- the gate at the foot of the stairs to Floor 3
 	tierShown: number, -- Shipwright tier currently drawn on the ship (-1 = none yet)
+	sections: { [number]: { Folder } }, -- stage -> section folders that exist from that stage on (stowed before)
+	caps: { [number]: Folder }, -- stage -> parts shown only while the ship is exactly that stage
+	stageShown: number?,
+	baseSpawnCf: CFrame, -- where you stand on the full ship (spawnCf moves onto the raft at stage 1)
 }
 
 WorldBuilder.ships = {} :: { Ship }
@@ -282,16 +286,16 @@ local function buildHub(world: Folder)
 	local LS = 0.7
 	local lh = c * CFrame.new(0, 5, 0)
 	for i = 0, 7 do
-		local col = if i % 2 == 0 then Color3.fromRGB(240, 60, 60) else Color3.fromRGB(250, 250, 250)
+		local col = if i % 2 == 0 then Color3.fromRGB(240, 60, 60) else Color3.fromRGB(223, 220, 212)
 		local w = (14 - i * 0.8) * LS
 		box(hub, lh, Vector3.new(w, 5 * LS + 0.05, w), Vector3.new(0, (2.5 + i * 5) * LS, 0), col)
 	end
 	box(hub, lh, Vector3.new(11 * LS, 1, 11 * LS), Vector3.new(0, 40.5 * LS, 0), Color3.fromRGB(40, 44, 60))
-	local lamp = box(hub, lh, Vector3.new(6 * LS, 5 * LS, 6 * LS), Vector3.new(0, 43.5 * LS, 0), Color3.fromRGB(255, 240, 150), Enum.Material.Neon)
+	local lamp = box(hub, lh, Vector3.new(6 * LS, 5 * LS, 6 * LS), Vector3.new(0, 43.5 * LS, 0), Color3.fromRGB(239, 206, 128), Enum.Material.SmoothPlastic)
 	lamp.Name = "Lamp"
 	local light = Instance.new("PointLight")
-	light.Range = 48
-	light.Brightness = 1.6
+	light.Range = 13
+	light.Brightness = 0.4
 	light.Color = Color3.fromRGB(255, 230, 150)
 	light.Parent = lamp
 	box(hub, lh, Vector3.new(9 * LS, 3 * LS, 9 * LS), Vector3.new(0, 47.5 * LS, 0), Color3.fromRGB(240, 60, 60))
@@ -902,6 +906,27 @@ local function buildHub(world: Folder)
 	end
 
 
+	do
+		local f = slot(297, 65)
+		local cave = newVendor("CaveDiveEntrance")
+		local stone = Color3.fromRGB(38, 73, 85)
+		local glow = Color3.fromRGB(64, 242, 222)
+		box(cave, f, Vector3.new(15, 0.6, 15), Vector3.new(0, 0.3, 1.5), WOOD_LIGHT, Enum.Material.WoodPlanks)
+		box(cave, f, Vector3.new(11, 6, 0.5), Vector3.new(0, 3.4, -5.7), Color3.fromRGB(7, 27, 44))
+		for i = 0, 8 do
+			local a = i * math.pi / 8
+			local cf = f * CFrame.new(math.cos(a) * 6, 0.8 + math.sin(a) * 5.8, -5.3) * CFrame.Angles(0, 0, a - math.pi / 2)
+			box(cave, cf, Vector3.new(2.8, 2.6, 3.1), Vector3.zero, stone:Lerp(Color3.fromRGB(71, 124, 126), (i % 3) * 0.2), Enum.Material.Slate)
+		end
+		for _, side in { -1, 1 } do
+			box(cave, f, Vector3.new(0.65, 3.1, 0.65), Vector3.new(side * 5, 1.8, 3), WOOD_DARK)
+			box(cave, f, Vector3.new(1, 1.1, 1), Vector3.new(side * 5, 3.7, 3), glow, Enum.Material.Neon)
+		end
+		box(cave, f, Vector3.new(7.5, 0.15, 4), Vector3.new(0, 0.65, -2.9), Color3.fromRGB(23, 137, 176), Enum.Material.Glass)
+		vendorTag(cave, f, "Cave Rush", "Swim for a rare egg", glow, 8, "CaveDivePrompt", "Open").MaxDistance = 110
+		Npc.build(cave, f * CFrame.new(-4.2, 0.65, 0) * CFrame.Angles(0, math.pi, 0), { name = "Dive Guide", anim = "wave", shirt = Color3.fromRGB(22, 114, 142), hat = "cap", hatColor = glow }, 12)
+	end
+
 	-- town dressing: a plaza ring round the lighthouse, stone paths to every dock, tall
 	-- striped towers, flower beds and lanterns so the harbour reads like a little village
 	do
@@ -1111,12 +1136,14 @@ local function mainDeckRails(side: number): { { size: Vector3, at: Vector3 } }
 	return rails
 end
 
-local function buildNestBays(model: Model, cf: CFrame)
+-- `bays` = the stage 5 section the side decks live in; `railSection(z)` = the section a rail at z belongs to
+local function buildNestBays(model: Model, cf: CFrame, bays: Instance, railSection: (number) -> Instance)
 	local edge, width, deck = Config.SHIP_WIDTH / 2, Config.NEST_BAY_WIDTH, Config.DECK_Y
 	for _, side in { -1, 1 } do
 		for _, span in Config.NEST_BAY_SPANS do
 			local z0, z1 = span[1], span[2]
 			local x = side * (edge + width / 2)
+			local model = bays
 			box(model, cf, Vector3.new(width, 3, z1 - z0), Vector3.new(x, deck - 1.5, (z0 + z1) / 2), WOOD)
 			for z = z0, z1 - 0.01, 3.5 do
 				local depth = math.min(3.5, z1 - z)
@@ -1130,7 +1157,21 @@ local function buildNestBays(model: Model, cf: CFrame)
 			end
 		end
 		for _, rail in mainDeckRails(side) do
-			box(model, cf, rail.size, rail.at + Vector3.new(0, deck + 1.9, 0), WOOD_DARK)
+			-- the rails round the side decks belong to stage 5, the main rails to the section they run along
+			local out = math.abs(rail.at.X) > edge + 1
+			-- a long rail is cut where the ship's sections meet, so each piece sits in its own section
+			local z0, z1 = rail.at.Z - rail.size.Z / 2, rail.at.Z + rail.size.Z / 2
+			local cuts = { z0 }
+			for _, c in { Config.RAFT_BOW, Config.SHIP_STAGES[2].stern, Config.QUARTERDECK_Z } do
+				if not out and c > z0 + 0.5 and c < z1 - 0.5 then
+					table.insert(cuts, c)
+				end
+			end
+			table.insert(cuts, z1)
+			for k = 1, #cuts - 1 do
+				local a, b = cuts[k], cuts[k + 1]
+				box(if out then bays else railSection((a + b) / 2), cf, Vector3.new(rail.size.X, rail.size.Y, b - a), Vector3.new(rail.at.X, rail.at.Y + deck + 1.9, (a + b) / 2), WOOD_DARK)
+			end
 		end
 	end
 end
@@ -1346,9 +1387,39 @@ local function buildShip(world: Folder, index: number): Ship
 	local angle =(index - 1) / Config.SHIP_COUNT * math.pi * 2
 	local center = Vector3.new(math.sin(angle) * Config.SHIP_RING_RADIUS, Config.SEA_LEVEL, math.cos(angle) * Config.SHIP_RING_RADIUS)
 	local cf = CFrame.lookAt(center, Vector3.new(0, Config.SEA_LEVEL, 0))
-	local model = Instance.new("Model")
+	local model: any = Instance.new("Model")
 	model.Name = "Ship" .. index
 	model.Parent = world
+
+	-- The ship is built in SECTIONS that exist only once the ship has grown that far (Config.SHIP_STAGES,
+	-- WorldBuilder.applyShipStage). `main` (the ship model itself) holds only the starter RAFT's things:
+	-- the egg rod, the first 3 nests, 2 egg mats, the arena and the owner sign. Everything else is in a
+	-- section folder that is stowed (no parent) until its stage. To put a build step in a section, point
+	-- `model` at the folder for the code that follows; `secShip` (stage 2) is the default.
+	local main = model
+	local function newSection(name: string): Folder
+		local f = Instance.new("Folder")
+		f.Name = name
+		return f
+	end
+	local secShip = newSection("SecShip") -- stage 2: the ship's front deck (hull, rails, ramp, lookout, boards, mast)
+	local secBow = newSection("SecBow") -- stage 2: the bow
+	local secMid = newSection("SecMid") -- stage 3: middle deck
+	local secQuarter = newSection("SecQuarter") -- stage 3: quarterdeck
+	local secPoop = newSection("SecPoop") -- stage 4: poop deck, Abyss Rod
+	local secBays = newSection("SecBays") -- stage 5: side decks
+	local secCannon = newSection("SecCannon") -- stage 3: the Cannon Gallery
+	local secDeep = newSection("SecDeep") -- stage 3: the Deep Rod
+	local cap1 = newSection("Cap1") -- stage 1 only: the raft's deck and its plank bridge to the harbour
+	local cap2 = newSection("Cap2") -- stage 2 only: the rail across the Brig's stern
+	local Z1, Z2 = Config.SHIP_STAGES[2].stern, Config.QUARTERDECK_Z
+	local ZB = Config.RAFT_BOW
+	-- which section a hull piece centred at ship z belongs to
+	local function sectionAtZ(z: number): Instance
+		return if z < ZB then secBow elseif z < Z1 then secShip elseif z < Z2 then secMid else secQuarter
+	end
+	local sectionOfStage = { main, secShip, secQuarter, secPoop, secBays }
+	model = secShip
 
 	local L, W = Config.SHIP_LENGTH, Config.SHIP_WIDTH
 	local deck = Config.DECK_Y
@@ -1357,34 +1428,67 @@ local function buildShip(world: Folder, index: number): Ship
 	local sternZ = L / 2
 	local BOW = SHIP_BOW -- the straight hull starts this far forward of the middle
 	-- main hull (z from -BOW to stern) and a bow narrowing in steps
-	box(model, cf, Vector3.new(W, hullH, sternZ + BOW), Vector3.new(0, hullBottom + hullH / 2, (sternZ - BOW) / 2), WOOD)
+	for _, seg in { { -BOW, ZB }, { ZB, Z1 }, { Z1, Z2 }, { Z2, sternZ } } do
+		box(sectionAtZ((seg[1] + seg[2]) / 2), cf, Vector3.new(W, hullH, seg[2] - seg[1]), Vector3.new(0, hullBottom + hullH / 2, (seg[1] + seg[2]) / 2), WOOD)
+	end
+	-- the rail across the Brig's stern (stage 2 only; stage 3 carries on to the quarterdeck)
+	box(cap2, cf, Vector3.new(W - 1, 3, 1), Vector3.new(0, deck + 1.9, Z1 - 0.5), WOOD_DARK)
+	-- The raft (stage 1): an invisible flat floor at deck height under the Blender log raft (its logs are
+	-- only looks), and a plank bridge from its front edge out to where the harbour walkway ends (z -87)
+	do
+		local R = Config.RAFT
+		box(cap1, cf, Vector3.new(R.x1 - R.x0, 1, R.z1 - R.z0), Vector3.new((R.x0 + R.x1) / 2, deck - 0.1, (R.z0 + R.z1) / 2), WOOD_LIGHT, nil, { Transparency = 1, Name = "RaftFloor" })
+		-- a rickety bridge of loose planks (an invisible strip is what you walk on) from the end of the
+		-- harbour walkway (x 0, z -87) to the raft's front edge, with one sagging rope on posts
+		local a = Vector3.new(0, deck - 0.4, -87)
+		local b = Vector3.new(R.x0 + (R.x1 - R.x0) * 0.75, deck - 0.4, R.z0 + 0.5)
+		local len = (b - a).Magnitude
+		local bf = cf * CFrame.lookAt((a + b) / 2, b)
+		box(cap1, bf, Vector3.new(4.6, 0.8, len), Vector3.zero, WOOD_LIGHT, nil, { Transparency = 1, Name = "RaftBridge" })
+		local rnd = Random.new(index)
+		local PLANK = Color3.fromRGB(150, 118, 84)
+		for t = -len / 2 + 0.9, len / 2 - 0.6, 1.9 do
+			local w = rnd:NextNumber(3.6, 4.8)
+			local tilt = CFrame.Angles(0, math.rad(rnd:NextNumber(-7, 7)), math.rad(rnd:NextNumber(-3, 3)))
+			box(cap1, bf * CFrame.new(rnd:NextNumber(-0.4, 0.4), 0.15, t) * tilt, Vector3.new(w, 0.35, 1.4), Vector3.zero, PLANK:Lerp(Color3.fromRGB(110, 90, 70), rnd:NextNumber()), Enum.Material.Wood, { CanCollide = false })
+		end
+		for t = -len / 2 + 1, len / 2, len / 4 do
+			box(cap1, bf, Vector3.new(0.45, 3.2, 0.45), Vector3.new(-2.6, 1.4, t), Color3.fromRGB(95, 72, 50), Enum.Material.Wood, { CanCollide = false })
+		end
+		box(cap1, bf, Vector3.new(0.18, 0.18, len), Vector3.new(-2.6, 2.6, 0), Color3.fromRGB(200, 175, 130), Enum.Material.Fabric, { CanCollide = false })
+	end
+	model = secBow
 	local bowSteps = { { z = -58.5, w = W - 10 }, { z = -63.5, w = W - 24 }, { z = -68.5, w = W - 40 }, { z = -73.5, w = 14 } }
 	for _, s in bowSteps do
 		box(model, cf, Vector3.new(s.w, hullH - 1, 5), Vector3.new(0, hullBottom + hullH / 2 + 0.5, s.z), WOOD)
 		box(model, cf, Vector3.new(s.w - 1.5, 0.4, 5), Vector3.new(0, deck + 0.2, s.z), WOOD_LIGHT)
 	end
+	model = secShip
 	-- stripe and portholes
 	-- the stripe sticks out 0.15 past both hull ends so its end faces are never coplanar with the
 	-- hull's (that was the yellow flicker)
-	box(model, cf, Vector3.new(W + 0.4, 1.4, sternZ + BOW + 0.3), Vector3.new(0, deck - 3, (sternZ - BOW) / 2), Color3.fromRGB(245, 205, 70), nil, { Name = "HullStripe" })
+	for _, seg in { { -BOW, ZB }, { ZB, Z1 }, { Z1, Z2 }, { Z2, sternZ } } do
+		box(sectionAtZ((seg[1] + seg[2]) / 2), cf, Vector3.new(W + 0.4, 1.4, seg[2] - seg[1] + 0.3), Vector3.new(0, deck - 3, (seg[1] + seg[2]) / 2), Color3.fromRGB(245, 205, 70), nil, { Name = "HullStripe" })
+	end
 	for z = -48, 76, 8 do
 		for _, sx in { -1, 1 } do
-			box(model, cf, Vector3.new(0.4, 1.8, 1.8), Vector3.new(sx * (W / 2 + 0.1), deck - 6, z), Color3.fromRGB(40, 44, 70))
+			box(sectionAtZ(z), cf, Vector3.new(0.4, 1.8, 1.8), Vector3.new(sx * (W / 2 + 0.1), deck - 6, z), Color3.fromRGB(40, 44, 70))
 		end
 	end
 	-- deck planks, up to the quarterdeck: under it they were hidden, but their back ends stopped
 	-- 0.1 short of the stern face and flickered through it
 	-- (the last one may tuck a little under the quarterdeck's front so there's never a gap)
 	for z = -BOW, Config.QUARTERDECK_Z - 2, 4 do
-		box(model, cf, Vector3.new(W - 2, 0.4, 3.8), Vector3.new(0, deck + 0.2, z + 2), if (z // 4) % 2 == 0 then WOOD_LIGHT else Color3.fromRGB(186, 130, 80))
+		box(sectionAtZ(z + 1), cf, Vector3.new(W - 2, 0.4, 3.8), Vector3.new(0, deck + 0.2, z + 2), if (z // 4) % 2 == 0 then WOOD_LIGHT else Color3.fromRGB(186, 130, 80))
 	end
 	-- rails, with a gap on each side: port where the boarding stairs come up (BOARD_Z1..BOARD_Z2),
 	-- starboard where the arena lookout pier leaves (LAND_Z1..LAND_Z2). They stop at the quarterdeck:
 	-- running on inside it, their outer faces lay exactly on its side walls and flickered there
 	-- (the quarterdeck's own walls close the main deck at the stern, so it needs no stern rail).
-	buildNestBays(model, cf)
+	buildNestBays(model, cf, secBays, sectionAtZ)
 
-	-- quarterdeck (Floor 2): raised stern with stairs
+	-- quarterdeck (Floor 2): raised stern with stairs (a section: stage 3)
+	model = secQuarter
 	local qz0 = Config.QUARTERDECK_Z
 	local qLen = sternZ - qz0
 	local up = Config.UPPER_DECK_Y
@@ -1440,6 +1544,8 @@ local function buildShip(world: Folder, index: number): Ship
 
 	-- Floor 3: the poop deck, a platform over the stern on posts, reached by starboard stairs that
 	-- start on the quarterdeck. 4 nests live up here; a force-field gate keeps it shut until bought.
+	-- (a section: stage 4)
+	model = secPoop
 	local f3 = Config.FLOOR3_Y
 	local p3z0 = 72 -- front edge of the platform
 	local p3len = sternZ - p3z0
@@ -1508,7 +1614,8 @@ local function buildShip(world: Folder, index: number): Ship
 		end
 	end
 
-	-- mast and sail
+	-- mast and sail (they come with the Brig, stage 2)
+	model = secShip
 	local mp = Config.MAST_POS
 	box(model, cf, Vector3.new(2.6, 58, 2.6), Vector3.new(mp.X, deck + 29, mp.Z), WOOD_DARK)
 	box(model, cf, Vector3.new(38, 1, 1), Vector3.new(mp.X, deck + 48, mp.Z), WOOD_DARK)
@@ -1535,12 +1642,13 @@ local function buildShip(world: Folder, index: number): Ship
 	paintBoard(flagBoard, "SHIP FLAG", "Design", Color3.fromRGB(255, 225, 120))
 	prompt(flagBoard, "Design", "Ship Flag", 0, 8).Name = "FlagPrompt"
 
-	-- nests
+	-- nests: each lives in the section of the ship that its stage adds (1-3 on the raft)
+	model = secShip
 	local nests = {}
 	for i, slot in Config.NEST_SLOTS do
 		local y = if slot.floor == 3 then Config.FLOOR3_Y elseif slot.floor == 2 then up else deck
 		local frame = cf * CFrame.new(slot.pos.X, y + 0.4, slot.pos.Z)
-		local pad = buildNest(model, frame, i)
+		local pad = buildNest(sectionOfStage[slot.stage], frame, i)
 		local pp = prompt(pad, "Place Egg", "Nest", 0, 9)
 		pp.Name = "NestPrompt"
 		nests[i] = pad
@@ -1624,22 +1732,68 @@ local function buildShip(world: Folder, index: number): Ship
 	sign.MaxDistance = 260
 	return winch, sign
 	end
+	model = main -- (the egg rod is on the raft: it is always there)
 	local winch = rodStation(Config.WINCH_POS, 90, "Rod", "Winch", "WinchPrompt", "Egg Rod", "FISH FOR EGGS!", Color3.fromRGB(255, 210, 70), Color3.fromRGB(255, 120, 90), nil, "egg")
 	-- the Deep Rod: points out over the starboard rail. Its sign is rewritten by the owner's
-	-- client (DeepRodView) with the unlock / cooldown countdown.
+	-- client (DeepRodView) with the unlock / cooldown countdown. (a section: it arrives with stage 3)
+	model = secDeep
 	local deepWinch, dsign = rodStation(Config.DEEP_ROD.pos, -90, "DeepRod", "DeepWinch", "DeepRodPrompt", "Deep Rod", "DEEP ROD", Color3.fromRGB(150, 110, 255), Color3.fromRGB(120, 230, 255), nil, "deep")
 	dsign.Name = "DeepSign"
+	-- a signpost beside the Deep Rod: the "No Rod Timers" pass can be bought right here
+	do
+		local pf = cf * CFrame.new(Config.DEEP_ROD.pos.X, deck + 0.4, Config.DEEP_ROD.pos.Z + 9)
+		-- styled like the rod stations: a round wooden podium with a glowing gold ring, the pass icon and
+		-- floating stroked words (gold title, white price) over it
+		local GOLD_RING = Color3.fromRGB(255, 210, 70)
+		local podium = box(model, pf, Vector3.new(1.0, 6, 6), Vector3.new(0, 0.5, 0), WOOD_DARK, nil, { Name = "NoTimerSign" })
+		podium.Shape = Enum.PartType.Cylinder
+		podium.CFrame = pf * CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+		for k = 0, 11 do
+			box(model, pf * CFrame.Angles(0, k / 12 * math.pi * 2, 0), Vector3.new(1.6, 0.25, 0.45), Vector3.new(0, 1.1, 3.1), GOLD_RING, Enum.Material.Neon, { CanCollide = false })
+		end
+		local pp = prompt(podium, "Buy", "No Rod Timers · R$" .. Config.GAMEPASSES.NoRodTimer.price, 0, 12)
+		pp.Name = "PassPrompt"
+		pp:SetAttribute("Pass", "NoRodTimer")
+		local iconGui = Instance.new("BillboardGui")
+		iconGui.Size = UDim2.fromScale(4, 4)
+		iconGui.StudsOffset = Vector3.new(0, 5.2, 0)
+		iconGui.LightInfluence = 0
+		iconGui.MaxDistance = 60
+		iconGui.Parent = podium
+		local icon = Instance.new("ImageLabel")
+		icon.BackgroundTransparency = 1
+		icon.Size = UDim2.fromScale(1, 1)
+		icon.Image = Config.STORE_ICONS.NoRodTimer
+		icon.Parent = iconGui
+		local title = label(podium, "NO ROD TIMERS", UDim2.fromOffset(260, 44), Vector3.new(0, 2.7, 0), GOLD_RING)
+		title.MaxDistance = 60
+		local price = Instance.new("TextLabel")
+		price.BackgroundTransparency = 1
+		price.Size = UDim2.fromScale(1, 0.6)
+		price.Position = UDim2.fromScale(0, 1)
+		price.Font = Enum.Font.FredokaOne
+		price.TextScaled = true
+		price.Text = "R$" .. Config.GAMEPASSES.NoRodTimer.price .. " · forever"
+		price.TextColor3 = Color3.new(1, 1, 1)
+		price.Parent = title
+		local pst = Instance.new("UIStroke")
+		pst.Thickness = 3
+		pst.Color = Color3.fromRGB(16, 22, 44)
+		pst.Parent = price
+	end
 	-- the Abyss Rod: on the Floor 3 balcony, pointing straight out astern. Its sign is rewritten by
 	-- the owner's client (ShipView) with Floor 3 / unlock / cooldown.
+	model = secPoop -- (a section: it arrives with stage 4)
 	local abyssWinch, asign = rodStation(Config.ABYSS_ROD.pos, 180, "AbyssRod", "AbyssWinch", "AbyssRodPrompt", "Abyss Rod", "ABYSS ROD", Color3.fromRGB(255, 60, 150), Color3.fromRGB(255, 120, 220), f3, "abyss")
 	asign.Name = "AbyssSign"
 
-	-- egg pedestals
+	-- egg pedestals: 1-2 on the raft, 3-4 come with the Brig, 5 (the Deep Rod's) with stage 3
 	local pedestals = {}
 	for i, pp in Config.PEDESTAL_POS do
+		model = if i <= 2 then main elseif i == #Config.PEDESTAL_POS then secDeep else secShip
 		local frame = cf * CFrame.new(pp.X, deck + 0.4, pp.Z)
 		local ped = box(model, frame, Vector3.new(3.4, 1.6, 3.4), Vector3.new(0, 0.8, 0), Color3.fromRGB(80, 170, 230))
-		box(model, frame, Vector3.new(4, 0.5, 4), Vector3.new(0, 0.25, 0), Color3.fromRGB(240, 240, 250))
+		box(ped, frame, Vector3.new(4, 0.5, 4), Vector3.new(0, 0.25, 0), Color3.fromRGB(240, 240, 250)) -- (inside the mat, so it moves with it)
 		ped.Name = "Pedestal" .. i
 		ped:SetAttribute("PedestalIndex", i)
 		local bpp = prompt(ped, "Buy", "Egg", 0, 8)
@@ -1648,6 +1802,7 @@ local function buildShip(world: Folder, index: number): Ship
 		pedestals[i] = ped
 	end
 	-- the Abyss Rod's own pedestal, on its balcony (index #PEDESTAL_POS + 1)
+	model = secPoop
 	do
 		local i = #Config.PEDESTAL_POS + 1
 		local ap = Config.ABYSS_ROD.pedestal
@@ -1661,6 +1816,7 @@ local function buildShip(world: Folder, index: number): Ship
 		bpp:SetAttribute("Live", false)
 		pedestals[i] = ped
 	end
+	model = secShip
 
 	-- upgrade boards (by the winch) and the Floor 2 board (at the stairs)
 	local boards = {}
@@ -1671,7 +1827,8 @@ local function buildShip(world: Folder, index: number): Ship
 	end
 	-- Egg Luck, Fast Reel, the Shipwright and the Ship Workshop moved to the Dockyard in town:
 	-- only the Floor board is still on the deck, because it sits at the stairs
-	boards.Floor = boardPart(model, boardFrame(-16, qz0 - 1.2, -Vector3.zAxis), Vector3.zero, "Floor")
+	-- ("Upgrade Ship": at the back of the starter boat now, since the quarterdeck stairs aren't there yet)
+	boards.Floor = boardPart(model, boardFrame(-16, 25, -Vector3.zAxis), Vector3.zero, "Floor")
 	-- Gift Chest (playtime gifts + daily chest) on the starboard side, mid-deck
 	do
 		local gf = boardFrame(29, 10, -Vector3.xAxis)
@@ -1686,8 +1843,9 @@ local function buildShip(world: Folder, index: number): Ship
 	end
 	-- Launch cannon on the bow: "Launch" fires you across to the harbour island (the client does the
 	-- flight, see client/Travel). Off-centre so the bow walkway stays clear.
+	model = secBow -- (the raft walks straight to the harbour over its bridge; the bow brings the cannon)
 	do
-		local lf = boardFrame(-12, -58, -Vector3.zAxis)
+		local lf = boardFrame(0, -67, -Vector3.zAxis) -- (out on the bow tip, clear of the egg mats)
 		box(model, lf, Vector3.new(5.5, 1.4, 6), Vector3.new(0, 0.7, 0), WOOD_DARK)
 		for _, wx in { -2.9, 2.9 } do
 			local wheel = box(model, lf, Vector3.new(0.6, 2.6, 2.6), Vector3.new(wx, 1.3, 1.2), Color3.fromRGB(120, 80, 45), Enum.Material.Wood)
@@ -1704,6 +1862,7 @@ local function buildShip(world: Folder, index: number): Ship
 		local lp = prompt(pad, "Launch", "To Harbour", 0, 10)
 		lp.Name = "LaunchPrompt"
 	end
+	model = secShip
 	-- Team Board on the port side, mid-deck
 	do
 		local tb = boardPart(model, boardFrame(-30, 12, Vector3.xAxis), Vector3.zero, "Team")
@@ -1716,6 +1875,8 @@ local function buildShip(world: Folder, index: number): Ship
 	end
 	-- Cannon Gallery: a gun platform on each rail. The Blender cannon on it is drawn and aimed by the
 	-- clients (CannonView); the live crates it shoots at belong to the server (CrateService).
+	-- (a section: the cannons arrive with stage 3)
+	model = secCannon
 	for side, gp in Config.CANNON_GAME_POS do
 		-- a timber gun mount built up against the rail, its top level with the rail top; the gun
 		-- (client) sits on it with the barrel out over the water
@@ -1730,6 +1891,7 @@ local function buildShip(world: Folder, index: number): Ship
 		local cp = prompt(plat, "Get In", "Cannon", 0, 10)
 		cp.Name = "CannonGamePrompt"
 	end
+	model = secShip
 	-- Robux sign on the starboard side of the winch
 	do
 		local sf = boardFrame(29, -12, -Vector3.xAxis)
@@ -1753,9 +1915,13 @@ local function buildShip(world: Folder, index: number): Ship
 	local arenaCf = CFrame.lookAt(arenaCenter.Position, arenaCenter.Position + (arenaCenter.Position - cf.Position).Unit)
 	local ring = Instance.new("Model")
 	ring.Name = "Arena"
-	ring.Parent = model
+	ring.Parent = main -- (the arena is always there: the raft fights too)
 	ArenaBuilder.props(ring, arenaCf)
-	buildLookout(ring, cf, arenaCf)
+	-- the lookout pier leaves from the ship's side, so it comes with the ship (stage 2)
+	local look = Instance.new("Model")
+	look.Name = "Lookout"
+	look.Parent = secShip
+	buildLookout(look, cf, arenaCf)
 	-- starboard: just the landing the lookout pier leaves from; port: boarding stairs up from the
 	-- water, so anyone who jumped or swam off climbs back aboard there
 	buildBoardingRamp(model, cf, index, 1, 0.8, false)
@@ -1767,12 +1933,13 @@ local function buildShip(world: Folder, index: number): Ship
 	do
 		-- Visitors may walk aboard (see setupCollisionGroups), so the gate is built invisible, with no
 		-- "CREW ONLY" label. The part stays in its collision group so crew-only can be switched back on.
-		local gate = box(model, cf, Vector3.new(24, 26, 1.5), Vector3.new(0, 13, -80.5), Color3.fromRGB(120, 210, 255), Enum.Material.ForceField, { Transparency = 1, CanQuery = false, Name = "ShipGate", CollisionGroup = "ShipGate" .. index })
+		local gate = box(main, cf, Vector3.new(24, 26, 1.5), Vector3.new(0, 13, -80.5), Color3.fromRGB(120, 210, 255), Enum.Material.ForceField, { Transparency = 1, CanQuery = false, Name = "ShipGate", CollisionGroup = "ShipGate" .. index })
 		gate:SetAttribute("ShipIndex", index)
 	end
 
 	-- owner sign
-	local signPart = box(model, cf, Vector3.new(1, 1, 1), Vector3.new(0, deck + 66, mp.Z), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, Name = "SignAnchor" })
+	local signPart = box(main, cf, Vector3.new(1, 1, 1), Vector3.new(0, deck + 66, mp.Z), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, Name = "SignAnchor" })
+	signPart:SetAttribute("ShipPos", signPart.CFrame) -- (applyShipStage moves it over the raft at stage 1)
 	local sign = label(signPart, "Free Ship", UDim2.fromOffset(360, 70), Vector3.zero, Color3.fromRGB(255, 255, 255))
 	sign.MaxDistance = 600
 	local best = Instance.new("TextLabel")
@@ -1792,6 +1959,7 @@ local function buildShip(world: Folder, index: number): Ship
 	sign.Size = UDim2.fromScale(30, 9)
 	sign.StudsOffset = Vector3.new(0, 0, 0)
 
+	model = main
 	model:SetAttribute("ShipIndex", index)
 	model:SetAttribute("ArenaCf", arenaCf)
 	model:SetAttribute("ShipCf", cf)
@@ -1811,6 +1979,10 @@ local function buildShip(world: Folder, index: number): Ship
 		quarterBarrier = barrier,
 		floor3Barrier = barrier3,
 		tierShown = -1,
+		-- section folders that exist from a stage on, and the stern rails shown only at one stage
+		sections = { [2] = { secShip, secBow, secDeep }, [3] = { secMid, secQuarter, secCannon }, [4] = { secPoop }, [5] = { secBays } },
+		baseSpawnCf = cf * CFrame.new(Config.SPAWN_POS.X, deck + 3, Config.SPAWN_POS.Z),
+		caps = { [1] = cap1, [2] = cap2 },
 	}
 	return ship
 end
@@ -2067,7 +2239,7 @@ end
 -- Ship Workshop paint: the sail cloth and the hull stripe take the owner's chosen colours
 -- (nil = back to the defaults when the ship is free again)
 function WorldBuilder.applyFlag(ship: Ship, design: { color: string, emblem: string }?)
-	local flag = ship.model:FindFirstChild("Flag") :: BasePart?
+	local flag = ship.model:FindFirstChild("Flag", true) :: BasePart? -- (it hangs on the mast, in a section)
 	if not flag then return end
 	flag.Color = Config.FLAG_COLORS[1].color
 	for _, entry in Config.FLAG_COLORS do
@@ -2091,13 +2263,36 @@ function WorldBuilder.applyPaint(ship: Ship, paint: { sail: string?, stripe: str
 		end
 		return list[1].color
 	end
-	local sail = ship.model:FindFirstChild("SailCloth") :: BasePart?
-	local stripe = ship.model:FindFirstChild("HullStripe") :: BasePart?
+	local sail = ship.model:FindFirstChild("SailCloth", true) :: BasePart?
 	if sail then
 		sail.Color = pick(Config.PAINTS.Sail, if paint then paint.sail else nil)
 	end
-	if stripe then
-		stripe.Color = pick(Config.PAINTS.Stripe, if paint then paint.stripe else nil)
+	-- the hull stripe is a few pieces (one per section of the ship)
+	local stripeColor = pick(Config.PAINTS.Stripe, if paint then paint.stripe else nil)
+	for _, d in ship.model:GetDescendants() do
+		if d.Name == "HullStripe" and d:IsA("BasePart") then
+			d.Color = stripeColor
+		end
+	end
+	-- stowed sections too, so a stripe painted now is right when the section arrives
+	for _, list in ship.sections do
+		for _, f in list do
+			for _, d in f:GetDescendants() do
+				if d.Name == "HullStripe" and d:IsA("BasePart") then
+					d.Color = stripeColor
+				end
+			end
+		end
+	end
+	if not sail then
+		for _, list in ship.sections do
+			for _, f in list do
+				local s2 = f:FindFirstChild("SailCloth", true) :: BasePart?
+				if s2 then
+					s2.Color = pick(Config.PAINTS.Sail, if paint then paint.sail else nil)
+				end
+			end
+		end
 	end
 end
 
@@ -2141,15 +2336,23 @@ end
 -- and figurehead themselves are Blender rigs drawn on the client (FittingView) from the Fit_* attributes.
 function WorldBuilder.applyFittings(ship: Ship, fit: { [string]: number }?)
 	local f = fit or {}
-	local plate, cann = f.Hull or 0, f.Cannons or 0
+	-- the ship's fittings only exist where the ship does: deck cannons from stage 3 (the quarterdeck),
+	-- the crow's nest from stage 2 (the mast), and plating only along the hull that has been built
+	local stage = ship.stageShown or #Config.SHIP_STAGES
+	local plate, cann = if stage >= 2 then f.Hull or 0 else 0, if stage >= 3 then f.Cannons or 0 else 0
 	for _, id in { "Cannons", "CrowsNest", "Figurehead", "Hull" } do
-		ship.model:SetAttribute("Fit_" .. id, f[id] or 0)
+		local v = f[id] or 0
+		-- (the raft has no hull, mast or bow for any of them)
+		if (id == "Cannons" and stage < 3) or (id ~= "Cannons" and stage < 2) then
+			v = 0
+		end
+		ship.model:SetAttribute("Fit_" .. id, v)
 	end
 	-- cannons that don't exist (any more) forget their load
 	for n = 2 * cann + 1, MAX_CANNONS do
 		ship.model:SetAttribute("Cannon" .. n .. "Loaded", nil)
 	end
-	local key = plate * 10 + cann
+	local key = plate * 10 + cann + stage * 1000
 	if ship.model:GetAttribute("FitBuilt") == key and ship.model:FindFirstChild("Fittings") then
 		return
 	end
@@ -2174,7 +2377,7 @@ function WorldBuilder.applyFittings(ship: Ship, fit: { [string]: number }?)
 	for r = 1, plate do
 		local y, ph = ROWS[r][1], ROWS[r][2]
 		for _, sx in { -1, 1 } do
-			for z = -52, 80, 6.6 do
+			for z = -52, Config.SHIP_STAGES[stage].stern - 7, 6.6 do
 				-- stay off the boarding stairs
 				local blocked = sx < 0 and z + 3 > BOARD_Z0 - 3.1 and z + 3 < BOARD_Z2 + 3.1
 				if not blocked then
@@ -2213,6 +2416,196 @@ function WorldBuilder.applyFittings(ship: Ship, fit: { [string]: number }?)
 		end)
 		setCannonLoaded(ship, n, ship.model:GetAttribute("Cannon" .. n .. "Loaded") == true)
 	end
+end
+
+-- Ship stage hulls (Config.SHIP_STAGES): Blender shells loaded once, fitted with their two markers
+-- (Anchor at the ship origin, AnchorZ 100 studs towards the stern), coloured by part name.
+local HULL_COLORS: { [string]: { Color3 | Enum.Material } } = {
+	HullWood = { Color3.fromRGB(150, 96, 56), Enum.Material.WoodPlanks },
+	HullDark = { Color3.fromRGB(90, 55, 32), Enum.Material.Wood },
+	Castle = { Color3.fromRGB(150, 96, 56), Enum.Material.WoodPlanks },
+	Deck = { Color3.fromRGB(186, 130, 80), Enum.Material.WoodPlanks }, -- matches the code-built deck planks
+	-- the stage 1 log raft
+	-- (weathered, greyish: a poor castaway's raft)
+	Log = { Color3.fromRGB(128, 100, 74), Enum.Material.Wood },
+	LogEnd = { Color3.fromRGB(190, 165, 128), Enum.Material.Wood },
+	Rope = { Color3.fromRGB(176, 158, 120), Enum.Material.Fabric },
+	Gold = { Color3.fromRGB(255, 205, 60), Enum.Material.Metal },
+	Ports = { Color3.fromRGB(40, 44, 70), Enum.Material.SmoothPlastic },
+	GunPort = { Color3.fromRGB(30, 26, 24), Enum.Material.SmoothPlastic },
+	Metal = { Color3.fromRGB(50, 50, 60), Enum.Material.Metal },
+	Spar = { Color3.fromRGB(105, 64, 38), Enum.Material.Wood },
+	Figure = { Color3.fromRGB(40, 190, 190), Enum.Material.SmoothPlastic },
+	Glass = { Color3.fromRGB(255, 220, 120), Enum.Material.Neon },
+	Lantern = { Color3.fromRGB(255, 225, 140), Enum.Material.Neon },
+	Sail = { Color3.fromRGB(250, 246, 232), Enum.Material.Fabric },
+	SailRed = { Color3.fromRGB(230, 60, 60), Enum.Material.Fabric },
+	Banner = { Color3.fromRGB(40, 150, 230), Enum.Material.Fabric },
+}
+-- each stage has its own paint, so a bigger ship is obvious from across the harbour:
+-- Sloop plain wood, Brig wood + navy wale, Brigantine red, Galleon navy and gold, Flagship ivory and royal blue
+local STAGE_PAINT: { [number]: { [string]: Color3 } } = {
+	{ HullWood = Color3.fromRGB(176, 120, 72), HullDark = Color3.fromRGB(110, 70, 42) },
+	{ HullWood = Color3.fromRGB(150, 96, 56), HullDark = Color3.fromRGB(40, 70, 140) },
+	{ HullWood = Color3.fromRGB(178, 52, 46), HullDark = Color3.fromRGB(52, 36, 30), Castle = Color3.fromRGB(178, 52, 46) },
+	{ HullWood = Color3.fromRGB(36, 58, 116), HullDark = Color3.fromRGB(24, 30, 52), Castle = Color3.fromRGB(36, 58, 116) },
+	{ HullWood = Color3.fromRGB(238, 228, 204), HullDark = Color3.fromRGB(32, 64, 160), Castle = Color3.fromRGB(238, 228, 204) },
+}
+local hullTemplates: { [number]: Model } = {}
+
+local function hullTemplate(stage: number): Model?
+	if hullTemplates[stage] then
+		return hullTemplates[stage]
+	end
+	local def = Config.SHIP_STAGES[stage]
+	if not def then
+		return nil
+	end
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(def.asset)
+	end)
+	if not ok or not asset then
+		warn("[Ship] hull " .. stage .. " failed to load", asset)
+		return nil
+	end
+	local m = Instance.new("Model")
+	m.Name = "Hull" .. stage
+	for _, d in asset:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Parent = m
+		end
+	end
+	asset:Destroy()
+	local a = m:FindFirstChild("Anchor") :: BasePart?
+	local b = m:FindFirstChild("AnchorZ") :: BasePart?
+	local c = m:FindFirstChild("AnchorY") :: BasePart?
+	if not a or not b or not c then
+		warn("[Ship] hull " .. stage .. " has no markers")
+		return nil
+	end
+	for _, p in m:GetChildren() do
+		local part = p :: BasePart
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		local key = string.split(part.Name, ".")[1]
+		local look = HULL_COLORS[key]
+		if look then
+			part.Color = look[1] :: Color3
+			part.Material = look[2] :: Enum.Material
+		end
+		if key == "Deck" then
+			-- the bow planking looks walkable, so it is (everything else on the hull is walk-through)
+			part.CanCollide = true
+			part.CanQuery = true
+		end
+		local paint = STAGE_PAINT[stage] and STAGE_PAINT[stage][key]
+		if paint then
+			part.Color = paint
+		end
+		if key == "Anchor" or key == "AnchorZ" or key == "AnchorY" then
+			part.Transparency = 1
+		end
+	end
+	-- fit: the markers are 100 studs from Anchor along the ship's +Z (stern) and +Y (up). Scale so they
+	-- are, then make a frame from them so the pivot is exactly the ship's own frame.
+	-- (no PrimaryPart: with one, PivotTo follows that part's own rotation instead of this frame)
+	local dist = (b.Position - a.Position).Magnitude
+	m:ScaleTo(m:GetScale() * 100 / dist)
+	local zAxis = (b.Position - a.Position).Unit
+	local yAxis = (c.Position - a.Position).Unit
+	local xAxis = yAxis:Cross(zAxis).Unit
+	m.WorldPivot = CFrame.fromMatrix(a.Position, xAxis, yAxis, zAxis)
+	hullTemplates[stage] = m
+	return m
+end
+
+function WorldBuilder.shipStageFor(nestsOwned: number): number
+	local stage = 1
+	for i, s in Config.SHIP_STAGES do
+		if nestsOwned >= s.nests then
+			stage = i
+		end
+	end
+	return stage
+end
+
+function WorldBuilder.applyShipStage(ship: Ship, stage: number)
+	if ship.stageShown == stage then
+		return
+	end
+	ship.stageShown = stage
+	-- the sections that exist from this stage on hang on the ship; later ones are stowed (no parent)
+	for from, list in ship.sections do
+		for _, f in list do
+			f.Parent = if stage >= from then ship.model else nil
+		end
+	end
+	for at, cap in ship.caps do
+		cap.Parent = if stage == at then ship.model else nil
+	end
+	-- lay the deck nests out for this stage (each pad and its shell ring move together)
+	for i, pad in ship.nests do
+		local slot = Config.NEST_SLOTS[i]
+		if slot and slot.floor <= 2 and not slot.sideBay then
+			local p = Config.nestPos(i, stage)
+			local y = if slot.floor == 2 then Config.UPPER_DECK_Y else Config.DECK_Y
+			local target = ship.cf * CFrame.new(p.X, y + 0.4 + 0.3, p.Z)
+			local delta = target * pad.CFrame:Inverse()
+			if delta.Position.Magnitude > 0.01 then
+				for _, part in pad:GetDescendants() do
+					if part:IsA("BasePart") then
+						part.CFrame = delta * part.CFrame
+					end
+				end
+				pad.CFrame = target
+			end
+		end
+	end
+	-- and the egg mats (the Abyss Rod's own mat, after the list, stays on its balcony)
+	for i, ped in ship.pedestals do
+		if i <= #Config.PEDESTAL_POS then
+			local p = Config.pedestalPos(i, stage)
+			local target = ship.cf * CFrame.new(p.X, Config.DECK_Y + 0.4 + 0.8, p.Z)
+			local delta = target * ped.CFrame:Inverse()
+			if delta.Position.Magnitude > 0.01 then
+				for _, part in ped:GetDescendants() do
+					if part:IsA("BasePart") then
+						part.CFrame = delta * part.CFrame
+					end
+				end
+				ped.CFrame = target
+			end
+		end
+	end
+	-- on the raft you spawn on the raft, and the owner sign floats over it
+	local raft = stage <= 1
+	ship.spawnCf = if raft then ship.cf * CFrame.new(Config.RAFT_SPAWN.X, Config.DECK_Y + 3, Config.RAFT_SPAWN.Z) else ship.baseSpawnCf
+	local signPart = ship.model:FindFirstChild("SignAnchor") :: BasePart?
+	if signPart then
+		local R = Config.RAFT
+		signPart.CFrame = if raft then ship.cf * CFrame.new((R.x0 + R.x1) / 2, Config.DECK_Y + 24, (R.z0 + R.z1) / 2) else signPart:GetAttribute("ShipPos") :: CFrame
+	end
+	-- Shipwright cosmetics are redrawn so none float beyond a smaller ship's stern
+	ship.tierShown = -1
+	if stage <= 0 then
+		return
+	end
+	-- (loading a hull model yields: if the stage changed meanwhile, this hull is stale; never add it)
+	local t = hullTemplate(stage)
+	if not t or ship.stageShown ~= stage then
+		return
+	end
+	for _, old in ship.model:GetChildren() do
+		if old.Name == "StageHull" then
+			old:Destroy()
+		end
+	end
+	local m = t:Clone()
+	m.Name = "StageHull"
+	m:PivotTo(ship.cf)
+	m.Parent = ship.model
 end
 
 function WorldBuilder.applyShipTier(ship: Ship, tier: number)
@@ -2377,6 +2770,20 @@ function WorldBuilder.applyShipTier(ship: Ship, tier: number)
 		end
 		local lamp = ball(Vector3.new(3.4, 3.4, 3.4), Vector3.new(0, up + 6, 83), Color3.fromRGB(255, 220, 110), Enum.Material.Neon)
 		light(lamp, Color3.fromRGB(255, 220, 130), 40, 1)
+	end
+	-- on a small ship nothing may hang past its stern (the mast and flags, quarterdeck lamps...)
+	local stage = ship.stageShown or #Config.SHIP_STAGES
+	if stage < 2 then
+		m:Destroy() -- a raft has no rails, mast or hull to decorate
+		return
+	end
+	if stage < 3 then
+		local clipZ = Config.SHIP_STAGES[stage].stern - 3
+		for _, d in m:GetDescendants() do
+			if d:IsA("BasePart") and cf:PointToObjectSpace(d.Position).Z > clipZ then
+				d:Destroy()
+			end
+		end
 	end
 end
 

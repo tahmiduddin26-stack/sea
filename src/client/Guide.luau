@@ -211,7 +211,7 @@ function Guide.init(screen: ScreenGui)
 	fuseTag = UI.panel({ Size = UDim2.fromOffset(250, 78), AnchorPoint = Vector2.new(1, 0.5), Color = Color3.fromRGB(40, 140, 235), Radius = 18, Visible = false, ZIndex = 20, Parent = screen })
 	fuseTagLbl = UI.label({ Text = "", MaxText = 24, TextWrapped = true, Size = UDim2.new(1, -24, 1, -14), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Stroke = 2, ZIndex = 21, Parent = fuseTag })
 	fuseTagTail = UI.label({ Text = "▶", TextColor3 = Color3.fromRGB(40, 140, 235), Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, 14, 0.5, 0), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 19, Parent = fuseTag })
-	local nextStep: ("unlock" | "fish" | "place" | "cove")? = nil
+	local nextStep: ("unlock" | "fish" | "place" | "cove" | "dive")? = nil
 	local selectedNest: BasePart? = nil
 	local previousEggs: { [string]: boolean } = {}
 	local bayEntry = Instance.new("Part") -- a waypoint on the deck side of the bay opening
@@ -229,13 +229,17 @@ function Guide.init(screen: ScreenGui)
 	local function showActivities()
 		local _, body = Menus.openWindow("EGG IN THE NEST", Vector2.new(560, 244), C.Kelp)
 		UI.label({ Text = "Open it when the timer ends.", TextColor3 = C.Ink, Stroke = 0, MaxText = 25, Size = UDim2.new(1, -28, 0, 46), Position = UDim2.fromOffset(14, 12), Parent = body })
-		UI.button({ Name = "FightWhileHatching", Text = "FIGHT!", Color = C.Coral, Size = UDim2.new(0.48, -8, 0, 58), Position = UDim2.new(0.02, 0, 1, -78), Parent = body }, function()
+		UI.button({ Name = "FightWhileHatching", Text = "FIGHT!", Color = C.Coral, Size = UDim2.new(0.31, -7, 0, 58), Position = UDim2.new(0.025, 0, 1, -78), Parent = body }, function()
 			Menus.close()
 			Hud.press("Fight")
 		end)
-		UI.button({ Name = "VisitCrabCove", Text = "Visit Crab Cove", Color = C.Sea, Size = UDim2.new(0.48, -8, 0, 58), Position = UDim2.new(0.52, 0, 1, -78), Parent = body }, function()
+		UI.button({ Name = "VisitCrabCove", Text = "Crab Cove", Color = C.Sea, Size = UDim2.new(0.31, -7, 0, 58), Position = UDim2.new(0.353, 0, 1, -78), Parent = body }, function()
 			Menus.close()
 			nextStep = "cove"
+		end)
+		UI.button({ Name = "VisitCaveDive", Text = "Cave Rush", Color = C.Kelp, Size = UDim2.new(0.31, -7, 0, 58), Position = UDim2.new(0.681, 0, 1, -78), Parent = body }, function()
+			Menus.close()
+			nextStep = "dive"
 		end)
 	end
 
@@ -310,10 +314,11 @@ function Guide.init(screen: ScreenGui)
 					end
 				end
 				nextText = if part then "Follow the arrows and choose <PLACE EGG>." else "Make room in a nest for your egg."
-			elseif nextStep == "cove" and root then
+			elseif (nextStep == "cove" or nextStep == "dive") and root then
+				local diving = nextStep == "dive"
 				local ship = myShip()
 				local world = workspace:FindFirstChild("World")
-				local covePrompt = world and world:FindFirstChild("CardsPrompt", true)
+				local covePrompt = world and world:FindFirstChild(if diving then "CaveDivePrompt" else "CardsPrompt", true)
 				local host = covePrompt and covePrompt.Parent
 				local harbour = world and world:FindFirstChild("Harbour")
 				local shore = harbour and snap and harbour:FindFirstChild("ShoreRamp" .. tostring(snap.shipIndex)) :: BasePart?
@@ -328,7 +333,7 @@ function Guide.init(screen: ScreenGui)
 							if z > -79 then part = ship and ship:FindFirstChild("ShipGate") :: BasePart?
 							elseif z > cf:PointToObjectSpace(shore.Position).Z then part = shore end
 						end
-						nextText = "Follow the arrows to <CRAB COVE>."
+						nextText = if diving then "Follow the arrows to <CAVE DIVE>." else "Follow the arrows to <CRAB COVE>."
 					end
 				end
 			end

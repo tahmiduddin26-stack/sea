@@ -31,6 +31,7 @@ require(script.AdminService).init()
 require(script.MissionService).init()
 require(script.CrateService).init()
 require(script.MiniGameService).init()
+require(script.CaveDiveService).init()
 require(script.TreasureService).init()
 require(script.LighthouseService).init()
 require(script.DripService).init()
@@ -90,7 +91,7 @@ task.spawn(function()
 			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			-- a floating swimmer's root sits just under the waves (about -0.5), so go by the Swimming state;
 			-- being well below the surface counts too (a dive)
-			local inWater = root ~= nil and hum ~= nil and hum.Health > 0 and (hum:GetState() == Enum.HumanoidStateType.Swimming or root.Position.Y < Config.SWIM_Y)
+			local inWater = not p:GetAttribute("InCaveDive") and root ~= nil and hum ~= nil and hum.Health > 0 and (hum:GetState() == Enum.HumanoidStateType.Swimming or root.Position.Y < Config.SWIM_Y)
 			local endsAt = p:GetAttribute("SwimEndsAt") :: number?
 			if inWater then
 				if not endsAt then

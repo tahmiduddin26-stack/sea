@@ -77,6 +77,10 @@ local function grantPass(player: Player, name: string)
 		player:SetAttribute("VIP", true)
 		vipTag(player)
 	end
+	if name == "NoRodTimer" then
+		FarmService.syncDeepRod(player)
+		FarmService.syncAbyssRod(player)
+	end
 	FarmService.syncAll(player)
 	DataService.changed(player)
 end

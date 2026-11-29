@@ -343,6 +343,15 @@ def icon_Pass_ExtraPedestal():
     block((0.3, 0.3, 1.0), (1.0, -0.9, 1.2), GREEN)
 
 
+def icon_Pass_NoRodTimer():
+    # a stopwatch with a red bar through it = "no timer"
+    block((2.2, 2.2, 0.5), (0, 0, 0), (240, 240, 250), cyl=True, rot=(90, 0, 0))
+    block((0.5, 0.5, 0.4), (0, -0.1, 1.3), GOLD, cyl=True, rot=(90, 0, 0))
+    block((0.25, 0.3, 0.8), (0, -0.3, 0.35), (50, 60, 90))
+    block((0.7, 0.3, 0.25), (0.3, -0.3, 0), (50, 60, 90))
+    block((3.0, 0.35, 0.4), (0, -0.55, 0), RED, rot=(0, 45, 0))
+
+
 def icon_Prod_StarterPack():
     block((1.9, 1.4, 1.3), (0, 0, -0.4), (255, 90, 120))
     block((2.1, 1.5, 0.4), (0, 0, 0.4), (220, 60, 100))
@@ -460,7 +469,7 @@ def icon_Prod_PowerSpins():
 
 
 STORE_ICONS = ["Pass_VIP", "Pass_DoubleCoins", "Pass_FastFuse", "Pass_FastBattle", "Pass_ExtraPedestal",
-               "Pass_DoubleLuck", "Prod_Luck30",
+               "Pass_DoubleLuck", "Pass_NoRodTimer", "Prod_Luck30",
                "Prod_StarterPack", "Prod_FuseLuck", "Prod_InsaneLuck", "Prod_Revive", "Prod_SkipTimer",
                "Prod_CoinsSmall", "Prod_CoinsBig", "Prod_PearlDragonPack", "Prod_ElementBundle",
                "Prod_LimitedRoll", "Prod_PowerSpins"]

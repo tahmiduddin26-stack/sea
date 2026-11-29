@@ -61,6 +61,10 @@ local function ids(slot: string): { number }
 	return {}
 end
 
+function Sound.has(slot: string): boolean
+	return #ids(slot) > 0
+end
+
 local cache: { [number]: Sound } = {}
 local function soundFor(id: number): Sound
 	local s = cache[id]
@@ -115,7 +119,7 @@ function Sound.duck(seconds: number?): () -> ()
 	return release
 end
 
-function Sound.play(slot: string, volume: number?, pitch: number?)
+function Sound.play(slot: string, volume: number?, pitch: number?, endPitch: number?)
 	local list = ids(slot)
 	if #list == 0 then
 		return
@@ -132,6 +136,9 @@ function Sound.play(slot: string, volume: number?, pitch: number?)
 		release = Sound.duck(len)
 	end
 	s:Play()
+	if endPitch then
+		TweenService:Create(s, TweenInfo.new(0.36, Enum.EasingStyle.Quad), { PlaybackSpeed = endPitch }):Play()
+	end
 	s.Ended:Once(function()
 		if release then
 			release()

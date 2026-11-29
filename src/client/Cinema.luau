@@ -208,6 +208,60 @@ function Cinema.intro()
 	-- deck = the spot the babies stand on, facing the camera
 	local deck = CFrame.lookAt(stagePos, Vector3.new(camPos.X, stagePos.Y, camPos.Z))
 	local cleanup: { () -> () } = {}
+	-- close any pop-up window on screen (upgrade card, invite card, menus) so nothing covers the intro,
+	-- and keep closing them while it plays (Maw's shot used to be half hidden behind one)
+	do
+		local ui = layer and layer.Parent
+		local function closeWindows()
+			if not ui then
+				return
+			end
+			for _, w in ui:GetChildren() do
+				-- (a pop-up window = UI.window: a big frame with a hanging "Title" sign)
+				if w:IsA("Frame") and w ~= layer and w.Visible and w:FindFirstChild("Title", true) and w.AbsoluteSize.X > 250 then
+					w.Visible = false
+				end
+			end
+		end
+		closeWindows()
+		local running = true
+		task.spawn(function()
+			while running do
+				task.wait(0.2)
+				closeWindows()
+			end
+		end)
+		table.insert(cleanup, function()
+			running = false
+		end)
+	end
+	-- hide the harbour vendors for the whole intro (they used to fill half the screen in Maw's shot)
+	do
+		local hidden: { BasePart } = {}
+		local harbour = workspace:FindFirstChild("World") and workspace.World:FindFirstChild("Harbour")
+		if harbour then
+			for _, m in harbour:GetDescendants() do
+				if m:IsA("Model") and m:GetAttribute("Stand") then
+					for _, d in m:GetDescendants() do
+						if d:IsA("BasePart") then
+							d.LocalTransparencyModifier = 1
+							table.insert(hidden, d)
+						elseif d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+							d.Enabled = false
+							table.insert(cleanup, function() d.Enabled = true end)
+						end
+					end
+				end
+			end
+		end
+		table.insert(cleanup, function()
+			for _, p in hidden do
+				if p.Parent then
+					p.LocalTransparencyModifier = 0
+				end
+			end
+		end)
+	end
 
 	-- 1. babies on the beach
 	local _, stopA = actor("Splashfin", 1.4, deck * CFrame.new(-2.6, 0, 0) * CFrame.Angles(0, math.rad(-20), 0))

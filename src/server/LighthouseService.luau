@@ -130,13 +130,13 @@ local function signBoard(cf: CFrame, size: Vector2, text: string, color: Color3?
 	return board
 end
 
-local function lantern(cf: CFrame, parent: Instance?)
+local function lantern(cf: CFrame, parent: Instance?, exterior: boolean?)
 	part({ Name = "LanternCap", Parent = parent, CanCollide = false, Size = Vector3.new(1.3, 0.3, 1.3), CFrame = cf * CFrame.new(0, 0.9, 0), Color = IRON, Material = Enum.Material.Metal })
-	local glass = part({ Name = "Lantern", Parent = parent, CanCollide = false, Size = Vector3.new(1, 1.4, 1), CFrame = cf, Color = Color3.fromRGB(255, 196, 110), Material = Enum.Material.Neon, Transparency = 0.15 })
+	local glass = part({ Name = "Lantern", Parent = parent, CanCollide = false, Size = Vector3.new(1, 1.4, 1), CFrame = cf, Color = Color3.fromRGB(255, 196, 110), Material = if exterior then Enum.Material.SmoothPlastic else Enum.Material.Neon, Transparency = if exterior then 0 else 0.15 })
 	part({ Name = "LanternBase", Parent = parent, CanCollide = false, Size = Vector3.new(1.2, 0.3, 1.2), CFrame = cf * CFrame.new(0, -0.85, 0), Color = IRON, Material = Enum.Material.Metal })
 	local pl = Instance.new("PointLight")
-	pl.Range = 22
-	pl.Brightness = 1.1
+	pl.Range = if exterior then 7 else 22
+	pl.Brightness = if exterior then 0.28 else 1.1
 	pl.Color = Color3.fromRGB(255, 196, 130)
 	pl.Shadows = false
 	pl.Parent = glass
@@ -612,11 +612,11 @@ local function dressDoor(door: BasePart)
 	-- the door part's -Z looks into the tower, so the sign is turned round to face outwards
 	signBoard(door.CFrame * CFrame.new(0, 5.4, 0.7) * CFrame.Angles(0, math.pi, 0), Vector2.new(6.6, 1.6), "LIGHTHOUSE CLIMB", GOLD, world)
 	for _, x in { -3.9, 3.9 } do
-		lantern(door.CFrame * CFrame.new(x, 1.6, 0.7), world)
+		lantern(door.CFrame * CFrame.new(x, 1.6, 0.7), world, true)
 	end
 	local glow = Instance.new("PointLight")
-	glow.Range = 10
-	glow.Brightness = 0.8
+	glow.Range = 5
+	glow.Brightness = 0.2
 	glow.Color = Color3.fromRGB(255, 190, 120)
 	glow.Parent = door
 end

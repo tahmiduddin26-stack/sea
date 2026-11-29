@@ -12,6 +12,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
+local CAS = game:GetService("ContextActionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared.Config)
@@ -21,6 +22,9 @@ local UI = require(script.Parent.UI)
 local Hud = require(script.Parent.Hud)
 local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
+local Platform = require(script.Parent.Platform)
+local PadStickers = require(script.Parent.PadStickers)
+local Format = require(Shared.Format)
 
 local TapFight = {}
 
@@ -45,13 +49,41 @@ local tappedThisFight = false
 local shakeAmt = 0
 local wasInBattle = false
 local enraged = false
+local nearArena = false
+local arenaShip: Model? = nil
+local lastArenaCheck = -1
+
+local function updateArenaProximity()
+	local character = player.Character
+	local body = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not arenaShip or not arenaShip.Parent or arenaShip:GetAttribute("Owner") ~= player.UserId then
+		arenaShip = nil
+		local world = workspace:FindFirstChild("World")
+		if world then
+			for _, ship in world:GetChildren() do
+				if ship:IsA("Model") and ship:GetAttribute("Owner") == player.UserId then
+					arenaShip = ship
+					break
+				end
+			end
+		end
+	end
+	local arena = arenaShip and arenaShip:GetAttribute("ArenaCf")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not body or not humanoid or humanoid.Health <= 0 or typeof(arena) ~= "CFrame" then
+		nearArena = false
+		return
+	end
+	local range = Config.ARENA_RADIUS + (if nearArena then 20 else 12)
+	nearArena = (body.Position - arena.Position).Magnitude <= range
+end
 
 local function full(): boolean
 	return rage >= Config.TAP.rageMax
 end
 
 local function canTap(): boolean
-	if not Hud.inBattle or State.cinematic or State.revealing then
+	if not nearArena or not Hud.inBattle or State.cinematic or State.revealing then
 		return false
 	end
 	local Menus = require(script.Parent.Menus) :: any
@@ -96,6 +128,14 @@ function TapFight.super()
 		return
 	end
 	Remotes.event("Tap"):FireServer("super")
+end
+
+function TapFight.assist(kind: string)
+	if not canTap() then return end
+	local key = if kind == "slash" then "SlashReadyAt" else "BraceReadyAt"
+	local ready = player:GetAttribute(key)
+	if typeof(ready) == "number" and ready > workspace:GetServerTimeNow() then return end
+	Remotes.event("Tap"):FireServer(kind)
 end
 
 -- The server accepted one of my taps
@@ -188,16 +228,37 @@ function TapFight.init(screen: ScreenGui)
 	root = UI.new("Frame", { Name = "TapFight", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Visible = false, Parent = screen })
 	flashFrame = UI.new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 30, Visible = false, Parent = screen })
 
-	-- the rage meter + SUPER button sit on the right, above the jump button (toasts own the bottom centre)
-	rageBack = UI.new("Frame", { Size = UDim2.fromOffset(240, 24), Position = UDim2.new(1, -30, 1, -180), AnchorPoint = Vector2.new(1, 1), BackgroundColor3 = Color3.fromRGB(40, 30, 50), Parent = root }, { UI.corner(10), UI.stroke(3) })
+	-- Reserve the far corner for Jump on touch devices and Settings on desktop/console.
+	local controls = UI.new("Frame", { Name = "BattleControls", BackgroundTransparency = 1, Size = UDim2.fromOffset(300, 210), Position = UDim2.new(1, -92, 1, -24), AnchorPoint = Vector2.new(1, 1), Parent = root })
+	rageBack = UI.new("Frame", { Size = UDim2.fromOffset(300, 24), Position = UDim2.fromOffset(0, 64), BackgroundColor3 = Color3.fromRGB(40, 30, 50), Parent = controls }, { UI.corner(10), UI.stroke(3) })
 	rageFill = UI.new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.White, Parent = rageBack }, { UI.corner(10), UI.gradient(C.Sea) })
 	rageLbl = UI.label({ Text = "RAGE", Size = UDim2.fromScale(1, 0.85), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 3, Parent = rageBack })
 
-	hintLbl = UI.label({ Text = "TAP THE SCREEN TO HELP!", TextColor3 = C.Gold, Stroke = 3, Size = UDim2.fromOffset(420, 30), Position = UDim2.new(0.5, 0, 1, -66), AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = root })
+	hintLbl = UI.label({ Text = "TAP THE SCREEN TO HELP!", TextColor3 = C.Gold, Stroke = 3, Size = UDim2.fromOffset(350, 30), Position = UDim2.new(0.5, -150, 1, -142), AnchorPoint = Vector2.new(0.5, 1), Visible = false, Parent = root })
 
-	superBtn = UI.button({ Text = "SUPER SPLASH!", Color = C.Sea, Size = UDim2.fromOffset(240, 64), Position = UDim2.new(1, -30, 1, -212), AnchorPoint = Vector2.new(1, 1), Visible = false, Parent = root }, function()
+	superBtn = UI.button({ Text = "SUPER SPLASH!", Color = C.Sea, Size = UDim2.fromOffset(300, 54), Position = UDim2.fromOffset(0, 0), Visible = false, Parent = controls }, function()
 		TapFight.super()
 	end)
+	PadStickers.attach(superBtn, Enum.KeyCode.ButtonY, { keep = true, size = 25 })
+	local assists: { { button: TextButton, kind: string, key: string, fill: Frame, ready: boolean? } } = {}
+	for i, action in {
+		{ kind = "brace", text = "BRACE", key = Enum.KeyCode.Q, pad = Enum.KeyCode.ButtonL2 },
+		{ kind = "slash", text = "SLASH", key = Enum.KeyCode.F, pad = Enum.KeyCode.ButtonR2 },
+	} do
+		local button = UI.button({ Name = action.text, Text = action.text, Color = if i == 1 then C.Sea else C.Coral, Size = UDim2.fromOffset(144, 78), Position = UDim2.fromOffset((i - 1) * 156, 132), Parent = controls }, function()
+			TapFight.assist(action.kind)
+		end)
+		PadStickers.attach(button, action.pad, { keep = true, size = 25 })
+		CAS:BindActionAtPriority("Battle" .. action.text, function(_, state)
+			if not canTap() then return Enum.ContextActionResult.Pass end
+			if state == Enum.UserInputState.Begin then TapFight.assist(action.kind) end
+			return Enum.ContextActionResult.Sink
+		end, false, 3100, action.key, action.pad)
+		local track = UI.new("Frame", { BackgroundColor3 = C.Ink, BackgroundTransparency = 0.3, BorderSizePixel = 0, Size = UDim2.new(1, -18, 0, 5), Position = UDim2.new(0, 9, 1, -9), Parent = button }, { UI.corner(3) })
+		local fill = UI.new("Frame", { BackgroundColor3 = C.Gold, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = track }, { UI.corner(3) })
+		table.insert(assists, { button = button, kind = action.kind, key = action.key.Name, fill = fill, ready = nil })
+	end
+	local help = UI.label({ Text = "BRACE blocks 15% of the next hit\nSLASH hits for 10% team attack", MaxText = 16, Size = UDim2.fromOffset(300, 34), Position = UDim2.fromOffset(0, 94), Parent = controls })
 
 	comboLbl = UI.label({ Text = "", TextColor3 = C.White, Stroke = 4, MaxText = 44, Size = UDim2.fromOffset(260, 50), Position = UDim2.new(0.5, 230, 0.5, -40), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, Parent = root })
 
@@ -212,6 +273,14 @@ function TapFight.init(screen: ScreenGui)
 	end)
 
 	RunService.Heartbeat:Connect(function()
+		if os.clock() - lastArenaCheck >= 0.2 then
+			lastArenaCheck = os.clock()
+			updateArenaProximity()
+			if Hud.nearArena ~= nearArena then
+				Hud.nearArena = nearArena
+				Hud.refresh()
+			end
+		end
 		local on = Hud.inBattle
 		if on ~= wasInBattle then
 			wasInBattle = on
@@ -221,16 +290,41 @@ function TapFight.init(screen: ScreenGui)
 				fightEnded()
 			end
 		end
-		root.Visible = on and not State.cinematic and not State.revealing
+		local menus = require(script.Parent.Menus)
+		root.Visible = nearArena and not State.cinematic and not State.revealing and not menus.isOpen()
+			and not player:GetAttribute("InCaveDive") and not player:GetAttribute("InCannon") and not Hud.fuseOpen
+		local carrying = State.snapshot and State.snapshot.carrying ~= nil
+		controls.Position = UDim2.new(1, if Platform.mode() == "touch" then -170 else -92, 1, if carrying then -112 else -24)
+		rageLbl.Text = if not on then "START A FIGHT TO CHARGE" elseif full() then "RAGE FULL!" else "RAGE"
+		superBtn.Visible = on and full()
+		help.Text = if on then "BRACE blocks 15% of the next hit\nSLASH hits for 10% team attack" else "Press FIGHT to use your battle skills"
+		hintLbl.Visible = root.Visible and on and not tappedThisFight and not Hud.hasToasts()
+		local readyCue = false
+		for _, action in assists do
+			local ready = player:GetAttribute(if action.kind == "slash" then "SlashReadyAt" else "BraceReadyAt")
+			local left = if typeof(ready) == "number" then math.max(0, ready - workspace:GetServerTimeNow()) else 0
+			local name = string.upper(action.kind)
+			local suffix = if not on then "START FIGHT" elseif left > 0 then Format.time(left) elseif Platform.mode() == "key" then "[" .. action.key .. "] READY" else "READY"
+			UI.setText(action.button, name .. "\n" .. suffix)
+			action.button.AutoButtonColor = on and left <= 0
+			action.fill.Size = UDim2.fromScale(1 - math.clamp(left / Config.BATTLE_ASSISTS.cooldown, 0, 1), 1)
+			local readyNow = on and left <= 0
+			if readyNow and action.ready == false and root.Visible then
+				UI.pop(action.button, 0.9)
+				readyCue = true
+			end
+			action.ready = readyNow
+			local stroke = action.button:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				stroke.Color = if readyNow then C.Gold else C.Ink
+				stroke.Transparency = if readyNow then 0.1 + math.sin(os.clock() * 4) * 0.1 else 0
+			end
+		end
+		if readyCue then Sound.play("ZoneChime", 0.35, 1.2) end
 		-- the combo fades if you stop tapping
 		if comboLbl.Visible and os.clock() - lastTapAt > 1.2 then
 			comboLbl.Visible = false
 			combo = 0
-		end
-		-- the SUPER button breathes while it waits
-		if superBtn.Visible then
-			local s = 1 + math.sin(os.clock() * 8) * 0.04
-			superBtn.Size = UDim2.fromOffset(240 * s, 64 * s)
 		end
 	end)
 

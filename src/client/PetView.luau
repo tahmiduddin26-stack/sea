@@ -34,6 +34,9 @@ ground.FilterType = Enum.RaycastFilterType.Exclude
 ground.IgnoreWater = false
 
 local function keyOf(p: Player): string?
+	if p:GetAttribute("InCaveDive") then
+		return nil
+	end
 	local sp = p:GetAttribute("PetSp")
 	if typeof(sp) ~= "string" then
 		return nil

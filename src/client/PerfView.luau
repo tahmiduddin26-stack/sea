@@ -4,7 +4,7 @@
 -- part casts a shadow. A phone cannot afford that, so:
 --   * lights far from the camera are switched off (the trench lights only matter during a dive)
 --   * the underwater shafts of the ships and the lighthouse interior are lifted out of the world until you are near
---   * on phones the depth-of-field and sun-rays screen effects are off
+--   * on phones the depth-of-field and sun-rays screen effects are off and the water has smaller, slower waves
 --   * on a touch device real-time shadows are off and lights cast none
 --   * PerfView.mobile tells the other views to use shorter draw distances
 
@@ -99,6 +99,13 @@ end
 function PerfView.init()
 	if PerfView.mobile then
 		Lighting.GlobalShadows = false
+		-- calmer, cheaper water: smaller waves that move slower and a softer reflection (still the same blue sea)
+		local terrain = workspace:FindFirstChildOfClass("Terrain")
+		if terrain then
+			terrain.WaterWaveSize = math.min(terrain.WaterWaveSize, 0.05)
+			terrain.WaterWaveSpeed = math.min(terrain.WaterWaveSpeed, 4)
+			terrain.WaterReflectance = math.min(terrain.WaterReflectance, 0.1)
+		end
 		-- the two costliest screen effects; bloom, colour grading and the atmosphere stay, so it still looks like the game
 		for _, e in Lighting:GetChildren() do
 			if e:IsA("DepthOfFieldEffect") or e:IsA("SunRaysEffect") then

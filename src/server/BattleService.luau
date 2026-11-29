@@ -28,6 +28,7 @@ type Run = {
 	depth: number,
 	startDepth: number,
 	waveLeft: number, -- enemies still to beat before this depth counts (0 = next enemy starts a new depth)
+	waveSize: number?, -- enemies in this depth's wave (grows with team size, Stats.waveSize)
 	enemy: any?,
 	enemyCd: number,
 	waveTimer: number,
@@ -38,6 +39,7 @@ type Run = {
 	alive: boolean,
 	retreat: boolean,
 	speed: number,
+	braceUntil: number?,
 }
 
 local runs: { [Player]: Run } = {}
@@ -68,10 +70,17 @@ local function coinMult(player: Player): number
 	if data.floor >= 3 then
 		m += Config.FLOOR3_COIN_BONUS
 	end
+	-- Galleon / Flagship ship stages add their own coin bonus
+	for i = 4, math.min(data.shipStage or 1, #Config.SHIP_STAGES) do
+		m += Config.SHIP_STAGES[i].coinBonus or 0
+	end
 	m += (data.shipTier or 0) * Config.SHIPWRIGHT.coinPerTier
 	m += (tonumber(player:GetAttribute("Friends")) or 0) * Config.FRIEND_BOOST
 	m += Stats.rebirthBonus(data.rebirths or 0)
 	m *= FarmService.spellMult(player, "coins")
+	if (data.inviteUntil or 0) > os.time() then
+		m *= Config.INVITE_TASK.mult
+	end
 	return m
 end
 
@@ -102,7 +111,21 @@ end
 local function spawnEnemy(run: Run)
 	local e = Stats.enemy(run.depth, rng:NextNumber())
 	local def = Config.ENEMIES[e.id]
-	run.enemy = { id = e.id, hp = e.hp, maxHp = e.hp, atk = e.atk, interval = e.interval, kind = e.kind, element = def.element, scale = e.scale }
+	-- bigger teams: more enemies per normal wave (a little harder-hitting), more HP on single bosses
+	local fighters = #run.team
+	local wave = Stats.waveSize(fighters)
+	local big = false
+	if e.kind == "mob" then
+		e.atk = math.max(1, math.floor(e.atk * (1 + Config.BIG_TEAM.atkPerWaveEnemy * (wave - Config.WAVE_SIZE))))
+		if rng:NextNumber() < Config.BIG_ENEMY.chance then
+			big = true
+			e.hp = math.floor(e.hp * Config.BIG_ENEMY.hp)
+			e.scale *= Config.BIG_ENEMY.scale
+		end
+	else
+		e.hp = math.floor(e.hp * Stats.bossHpMult(fighters))
+	end
+	run.enemy = { id = e.id, hp = e.hp, maxHp = e.hp, atk = e.atk, interval = e.interval, kind = e.kind, element = def.element, scale = e.scale, big = big }
 	run.enemyCd = e.interval * 0.8
 	for _, f in run.team do
 		if f.perk == "Bubble" then
@@ -111,7 +134,8 @@ local function spawnEnemy(run: Run)
 	end
 	if run.waveLeft <= 0 then
 		-- a new depth: normal depths are a wave of several enemies, mini-boss and boss are single
-		run.waveLeft = if e.kind == "mob" then Config.WAVE_SIZE else 1
+		run.waveLeft = if e.kind == "mob" then wave else 1
+		run.waveSize = run.waveLeft
 	end
 	local nest = ((DataService.get(run.player).fittings or {}).CrowsNest or 0) * Config.FITTINGS.CrowsNest.bossTime
 	run.bossLeft = if e.kind == "boss" or e.kind == "final" then Stats.bossTime(run.depth) + nest else nil
@@ -122,6 +146,8 @@ local function spawnEnemy(run: Run)
 		maxHp = e.hp,
 		kind = e.kind,
 		scale = e.scale,
+		big = big,
+		waveSize = run.waveSize,
 		stage = Stats.stageInfo(run.depth).name,
 		bossTime = run.bossLeft,
 	})
@@ -203,7 +229,10 @@ local function killEnemy(run: Run)
 			greedy += Config.PERKS.Lucky.coins
 		end
 	end
-	local coins = math.floor(Stats.killCoins(run.depth, e.kind) * (coinMult(player) + greedy))
+	-- a bigger wave pays the same in total (each enemy pays its share); Big enemies pay extra
+	local share = if e.kind == "mob" then Config.WAVE_SIZE / math.max(Config.WAVE_SIZE, run.waveSize or Config.WAVE_SIZE) else 1
+	local bigPay = if e.big then Config.BIG_ENEMY.coins else 1
+	local coins = math.floor(Stats.killCoins(run.depth, e.kind) * (coinMult(player) + greedy) * share * bigPay)
 	-- battles pay coins (and the boss egg) only; pearls, spells and shells come from the
 	-- Gift Chest, daily chest, Index and shops so a fight stays easy to read
 	local pearls = 0
@@ -233,6 +262,7 @@ local function killEnemy(run: Run)
 			local def = Config.ENEMIES[e.id]
 			Remotes.event("Announce"):FireAllClients(player.DisplayName .. " beat " .. (if def then def.name else "a boss") .. " at Depth " .. run.depth .. "!", Color3.fromRGB(255, 120, 90))
 		end
+		if (e.kind == "boss" or e.kind == "final") and _G.Earnaldo then _G.Earnaldo.milestone(player, "boss beaten") end
 		Analytics.loop(player, 6) -- pushed a new depth this session
 		if run.depth % 5 == 0 then
 			Analytics.event(player, "BestDepth", run.depth)
@@ -342,6 +372,35 @@ function BattleService.super(player: Player): (boolean, string?)
 	return true, nil
 end
 
+function BattleService.assist(player: Player, kind: string): boolean
+	if kind ~= "slash" and kind ~= "brace" then return false end
+	local run = runs[player]
+	local enemy = run and run.enemy
+	if not run or not run.alive or not enemy or enemy.hp <= 0 then return false end
+	local now = workspace:GetServerTimeNow()
+	local key = if kind == "slash" then "SlashReadyAt" else "BraceReadyAt"
+	local ready = player:GetAttribute(key)
+	if typeof(ready) == "number" and now < ready then return false end
+	local attack = 0
+	for _, fighter in run.team do
+		if fighter.hp > 0 then attack += fighter.atk end
+	end
+	if attack <= 0 then return false end
+	player:SetAttribute(key, now + Config.BATTLE_ASSISTS.cooldown)
+	if kind == "brace" then
+		run.braceUntil = now + Config.BATTLE_ASSISTS.braceWindow
+		broadcast(player, "brace", {})
+	else
+		local damage = math.floor(attack * Config.BATTLE_ASSISTS.slashShare)
+		enemy.hp = math.max(0, enemy.hp - damage)
+		broadcast(player, "slash", { dmg = damage, hp = enemy.hp, crit = true, assist = true })
+		checkEnrage(run)
+		if enemy.hp <= 0 then killEnemy(run) end
+	end
+	Analytics.event(player, "BattleAssist", 1, { [Enum.AnalyticsCustomFieldKeys.CustomField01.Name] = kind })
+	return true
+end
+
 local function step(run: Run, dt: number)
 	if run.enemy == nil then
 		run.waveTimer -= dt
@@ -444,6 +503,11 @@ local function step(run: Run, dt: number)
 			local perkFx: string? = nil
 			if f.perk == "Barnacle" and dmg > 0 then
 				dmg = math.max(1, math.floor(dmg * (1 - Config.PERKS.Barnacle.cut)))
+			end
+			if dmg > 0 and run.braceUntil and workspace:GetServerTimeNow() <= run.braceUntil then
+				dmg -= math.floor(dmg * Config.BATTLE_ASSISTS.braceReduction)
+				run.braceUntil = nil
+				broadcast(run.player, "braced", {})
 			end
 			if f.perk == "Thorns" and dmg > 0 then
 				e.hp = math.max(0, e.hp - math.max(1, math.floor(dmg * Config.PERKS.Thorns.share)))
@@ -720,6 +784,8 @@ function BattleService.init()
 			BattleService.tap(player)
 		elseif what == "super" then
 			BattleService.super(player)
+		elseif what == "slash" or what == "brace" then
+			BattleService.assist(player, what)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

@@ -76,9 +76,13 @@ function DataService.defaultData()
 		luckUntil = 0,
 		luckMult = 1,
 		luck30Until = 0, -- x2 Luck 30m product (egg + fuse luck)
+		inviteDay = 0, -- UTC day the daily "Invite a friend" boost was last earned
+		inviteUntil = 0, -- os.time the invite boost (x2 coins + x2 luck) runs out
 		nestsRevealed = false, -- the buyable nests have been shown once (they never hide again)
 		deepRodAt = 0, -- os.time of the last Deep Rod cast (Config.DEEP_ROD.cooldown)
 		abyssRodAt = 0, -- os.time of the last Abyss Rod cast (Config.ABYSS_ROD.cooldown)
+		caveRefillAt = 0,
+		caveVisited = false,
 		playSeconds = 0, -- time actually played (folded in on every save); see DataService.playSeconds
 		resumeDepth = 0, -- the depth you were fighting when your team fainted / you retreated (0 = none)
 		redeemedCodes = {},
@@ -127,6 +131,26 @@ local function reconcile(data: any)
 	-- the team cap was lowered: an old save can't keep more slots than the cap
 	if (data.teamSlots or 0) > Config.TEAM_MAX then
 		data.teamSlots = Config.TEAM_MAX
+	end
+	-- The ship now STARTS SMALL and grows through 5 stages (Config.SHIP_STAGES). A save that is past the
+	-- tutorial already owns the whole ship (stern deck, floors, side bays), so it keeps it at stage 5;
+	-- a new player starts with the small boat.
+	if data.shipStageV ~= 2 and data.shipStageV ~= 3 then
+		data.shipStageV = 2
+		data.shipStage = if (data.tutorial or 1) >= Config.TUTORIAL_DONE then #Config.SHIP_STAGES else 1
+	end
+	-- the side-bay nests used to come free after the tutorial; now nests are bought, so a save that
+	-- already had them keeps them
+	if data.shipStageV == 2 then
+		data.shipStageV = 3
+		if (data.tutorial or 1) >= Config.TUTORIAL_DONE then
+			data.nestsOwned = data.nestsOwned or {}
+			for i, slot in Config.NEST_SLOTS do
+				if slot.sideBay then
+					data.nestsOwned[tostring(i)] = true
+				end
+			end
+		end
 	end
 	return data
 end
