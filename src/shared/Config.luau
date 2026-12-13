@@ -92,9 +92,18 @@ Config.NEST_LAYOUT = {
 	-- two rows of 4 spread over the front and middle deck, and one row of 4 across the quarterdeck
 	-- (clear of both staircases; the old 4th quarterdeck nest sat under the poop deck)
 	[3] = {
-		Vector3.new(-24, 0, -16), Vector3.new(-8, 0, -16), Vector3.new(8, 0, -16), Vector3.new(24, 0, -16),
-		Vector3.new(-24, 0, 12), Vector3.new(-8, 0, 12), Vector3.new(8, 0, 12), Vector3.new(24, 0, 12),
-		Vector3.new(-24, 0, 63), Vector3.new(-10, 0, 63), Vector3.new(4, 0, 63), Vector3.new(16, 0, 63),
+		Vector3.new(-24, 0, -16),
+		Vector3.new(-8, 0, -16),
+		Vector3.new(8, 0, -16),
+		Vector3.new(24, 0, -16),
+		Vector3.new(-24, 0, 12),
+		Vector3.new(-8, 0, 12),
+		Vector3.new(8, 0, 12),
+		Vector3.new(24, 0, 12),
+		Vector3.new(-24, 0, 63),
+		Vector3.new(-10, 0, 63),
+		Vector3.new(4, 0, 63),
+		Vector3.new(16, 0, 63),
 	},
 }
 -- Egg mats from the Brig on: a neat row of 4 across the bow deck, between the two rods, and the Deep
@@ -221,13 +230,15 @@ for _, z in Config.DEEP_ZONES do
 	c.perk = math.min(1, z.perk + 0.15)
 	table.insert(Config.ABYSS_ZONES, c)
 end
-for _, z in {
-	{ id = "BoneGarden", name = "Bone Gardens", element = "Abyss", look = "Wreck", weight = 3, perk = 1, legend = 0.12, color = Color3.fromRGB(235, 225, 200) },
-	{ id = "Palace", name = "Sunken Palace", element = nil, look = "Reef", weight = 2.5, perk = 1, legend = 0.18, color = Color3.fromRGB(255, 200, 90) },
-	{ id = "Glowfall", name = "Glowfall Chasm", element = "Storm", look = "Ice", weight = 2, perk = 1, legend = 0.25, color = Color3.fromRGB(90, 255, 230) },
-	{ id = "LeviathanRest", name = "Leviathan's Rest", element = "Tide", look = "Abyss", weight = 1.5, perk = 1, legend = 0.35, color = Color3.fromRGB(80, 140, 255) },
-	{ id = "Heart", name = "Heart of the Trench", element = nil, look = "Vents", weight = 1, perk = 1, legend = 0.45, mythic = 0.04, color = Color3.fromRGB(255, 40, 120) },
-} do
+for _, z in
+	{
+		{ id = "BoneGarden", name = "Bone Gardens", element = "Abyss", look = "Wreck", weight = 3, perk = 1, legend = 0.12, color = Color3.fromRGB(235, 225, 200) },
+		{ id = "Palace", name = "Sunken Palace", element = nil, look = "Reef", weight = 2.5, perk = 1, legend = 0.18, color = Color3.fromRGB(255, 200, 90) },
+		{ id = "Glowfall", name = "Glowfall Chasm", element = "Storm", look = "Ice", weight = 2, perk = 1, legend = 0.25, color = Color3.fromRGB(90, 255, 230) },
+		{ id = "LeviathanRest", name = "Leviathan's Rest", element = "Tide", look = "Abyss", weight = 1.5, perk = 1, legend = 0.35, color = Color3.fromRGB(80, 140, 255) },
+		{ id = "Heart", name = "Heart of the Trench", element = nil, look = "Vents", weight = 1, perk = 1, legend = 0.45, mythic = 0.04, color = Color3.fromRGB(255, 40, 120) },
+	}
+do
 	table.insert(Config.ABYSS_ZONES, z)
 end
 Config.ABYSS_FISH_TIME = Config.FISH_BASE + #Config.ABYSS_ZONES * Config.ABYSS_ROD.perZone
@@ -237,12 +248,42 @@ Config.ABYSS_FISH_TIME = Config.FISH_BASE + #Config.ABYSS_ZONES * Config.ABYSS_R
 function Config.rodInfo(kind: any)
 	if kind == "abyss" then
 		local r = Config.ABYSS_ROD
-		return { kind = "abyss", zones = Config.ABYSS_ZONES, H = Config.ABYSS_ZONE_HEIGHT, half = r.half, center = r.pos + r.trench, perZone = r.perZone, model = "AbyssRod", y = Config.FLOOR3_Y, out = Vector3.zAxis }
+		return {
+			kind = "abyss",
+			zones = Config.ABYSS_ZONES,
+			H = Config.ABYSS_ZONE_HEIGHT,
+			half = r.half,
+			center = r.pos + r.trench,
+			perZone = r.perZone,
+			model = "AbyssRod",
+			y = Config.FLOOR3_Y,
+			out = Vector3.zAxis,
+		}
 	elseif kind == "deep" or kind == true then
 		local r = Config.DEEP_ROD
-		return { kind = "deep", zones = Config.DEEP_ZONES, H = Config.DEEP_ZONE_HEIGHT, half = r.half, center = r.pos + r.trench, perZone = 0.7, model = "DeepRod", y = Config.DECK_Y, out = Vector3.xAxis }
+		return {
+			kind = "deep",
+			zones = Config.DEEP_ZONES,
+			H = Config.DEEP_ZONE_HEIGHT,
+			half = r.half,
+			center = r.pos + r.trench,
+			perZone = 0.7,
+			model = "DeepRod",
+			y = Config.DECK_Y,
+			out = Vector3.xAxis,
+		}
 	end
-	return { kind = nil, zones = Config.FISH_ZONES, H = Config.FISH_ZONE_HEIGHT, half = 26, center = Config.WINCH_POS + Vector3.new(-44, 0, 0), perZone = Config.FISH_PER_ZONE, model = "Rod", y = Config.DECK_Y, out = -Vector3.xAxis }
+	return {
+		kind = nil,
+		zones = Config.FISH_ZONES,
+		H = Config.FISH_ZONE_HEIGHT,
+		half = 26,
+		center = Config.WINCH_POS + Vector3.new(-44, 0, 0),
+		perZone = Config.FISH_PER_ZONE,
+		model = "Rod",
+		y = Config.DECK_Y,
+		out = -Vector3.xAxis,
+	}
 end
 -- Perks from the Deep Rod (`perk` on the monster). Same damage as a plain monster, just a little
 -- trick in battle. A fused child keeps one of its parents' perks.
@@ -342,14 +383,33 @@ Config.RAFT_BOW = -50 -- the stage 1 raft starts here (ship space, bow = -z); st
 Config.SHIP_STAGES = {
 	{ name = "Raft", asset = 81984307394655, stern = Config.RAFT.z1, perk = "A little log raft: the egg rod and 3 nests" },
 	{ name = "Brig", asset = 120476889403833, stern = 36.5, fuses = 1, depth = 0, coins = 0, perk = "A real ship! 6 nests, the Deep Rod, a mast and more egg mats" },
-	{ name = "Brigantine", asset = 71445100421417, stern = 84.6, floor = 2, fuses = 10, depth = 0, coins = 20000 * Config.COIN_SCALE, perk = "Twice the deck: 12 nests, cannons, a quarterdeck, +15% coins" },
+	{
+		name = "Brigantine",
+		asset = 71445100421417,
+		stern = 84.6,
+		floor = 2,
+		fuses = 10,
+		depth = 0,
+		coins = 20000 * Config.COIN_SCALE,
+		perk = "Twice the deck: 12 nests, cannons, a quarterdeck, +15% coins",
+	},
 	{ name = "Galleon", asset = 77802433403694, stern = 84.6, floor = 3, fuses = 40, depth = 45, minutes = 8, perk = "Poop Deck: 16 nests, +20% coins, the Abyss Rod" },
 	{ name = "Flagship", asset = 92490850390350, stern = 84.6, fuses = 80, depth = 90, minutes = 12, coinBonus = 0.2, perk = "Side decks: 20 nests, +20% more coins" },
 }
 Config.SHIPWRIGHT = { coinPerTier = 0.05, hatchPerTier = 0.03, minutes = 10 }
 Config.SHIP_TIERS = {
-	"Lantern Posts", "Brass Rails", "Pennant Flags", "Dragon Figurehead", "Golden Star Sail", "Cannon Deck",
-	"Twin Mast", "Crow's Nest Lantern", "Coral Hull", "Glowing Wake", "Gold Sail Trim", "Royal Flagship",
+	"Lantern Posts",
+	"Brass Rails",
+	"Pennant Flags",
+	"Dragon Figurehead",
+	"Golden Star Sail",
+	"Cannon Deck",
+	"Twin Mast",
+	"Crow's Nest Lantern",
+	"Coral Hull",
+	"Glowing Wake",
+	"Gold Sail Trim",
+	"Royal Flagship",
 }
 -- Ship Workshop (a board on your deck): permanent fittings that help in battle a LITTLE (5% a
 -- level, so they never replace spells or monsters), and paint to make the ship yours.
@@ -478,14 +538,42 @@ Config.MONSTERS = {
 }
 -- Index / display order
 Config.MONSTER_ORDER = {
-	"Splashfin", "Reefback", "Zapjelly", "Gloomeel",
-	"Wavecrest", "Shellguard", "Voltfin", "Inkling",
-	"Kelpdrake", "Thunderwhale", "Inkshark", "Sparkcrab", "Bonereef", "Voidray",
-	"Tsunamaw", "Coralord", "Thunderjaw", "Nightfang",
-	"Kelpking", "TempestWhale", "AbyssShark", "Voltclaw", "Bonelord", "Nightray",
-	"Tidalord", "ReefColossus", "Stormwyrm", "VoidSerpent", "Leviathan", "PearlDragon",
-	"KrakenKing", "StormEmperor", "CoralTitan", "TideSeraph",
-	"TideSovereign", "EternalSovereign",
+	"Splashfin",
+	"Reefback",
+	"Zapjelly",
+	"Gloomeel",
+	"Wavecrest",
+	"Shellguard",
+	"Voltfin",
+	"Inkling",
+	"Kelpdrake",
+	"Thunderwhale",
+	"Inkshark",
+	"Sparkcrab",
+	"Bonereef",
+	"Voidray",
+	"Tsunamaw",
+	"Coralord",
+	"Thunderjaw",
+	"Nightfang",
+	"Kelpking",
+	"TempestWhale",
+	"AbyssShark",
+	"Voltclaw",
+	"Bonelord",
+	"Nightray",
+	"Tidalord",
+	"ReefColossus",
+	"Stormwyrm",
+	"VoidSerpent",
+	"Leviathan",
+	"PearlDragon",
+	"KrakenKing",
+	"StormEmperor",
+	"CoralTitan",
+	"TideSeraph",
+	"TideSovereign",
+	"EternalSovereign",
 }
 -- Each element's line: 1* -> 2* -> 3* -> 4*
 Config.TIER_OF = {
@@ -496,8 +584,12 @@ Config.TIER_OF = {
 }
 -- Two of the same 2* hybrid can fuse into its 3* evolution
 Config.HYBRID_UP = {
-	Kelpdrake = "Kelpking", Thunderwhale = "TempestWhale", Inkshark = "AbyssShark",
-	Sparkcrab = "Voltclaw", Bonereef = "Bonelord", Voidray = "Nightray",
+	Kelpdrake = "Kelpking",
+	Thunderwhale = "TempestWhale",
+	Inkshark = "AbyssShark",
+	Sparkcrab = "Voltclaw",
+	Bonereef = "Bonelord",
+	Voidray = "Nightray",
 }
 -- The 5* mythic each element can (very rarely) fuse into
 Config.MYTHIC_OF = { Tide = "TideSeraph", Coral = "CoralTitan", Storm = "StormEmperor", Abyss = "KrakenKing" }
@@ -825,11 +917,18 @@ Config.LIVE_CRATES = {
 }
 -- A townsperson says hello when you walk up: the sound each stand's NPC makes (quiet ones that don't duck the music)
 Config.NPC_SOUNDS = {
-	TreasureShop = "Coin", EggShopStand = "Place", EventStand = "ZoneChime", CrateStand = "Super", BundleStand = "Buy",
-	Museum = "Click", PowerShrine = "Cast", Dockyard = "Winch", Spellbook = "Cast", GuideStand = "ZoneChime",
+	TreasureShop = "Coin",
+	EggShopStand = "Place",
+	EventStand = "ZoneChime",
+	CrateStand = "Super",
+	BundleStand = "Buy",
+	Museum = "Click",
+	PowerShrine = "Cast",
+	Dockyard = "Winch",
+	Spellbook = "Cast",
+	GuideStand = "ZoneChime",
 	CardsStand = "Place",
 }
-
 
 Config.CODES = {
 	SEAMONSTER = { pearls = 50 },
@@ -955,17 +1054,40 @@ Config.SPELLS = {
 -- Spell art (rendered in Blender: assets/icons/build_spell_icons.py). One picture per effect;
 -- the `icon` above is only the fallback if a spell is not listed here.
 Config.SPELL_ICON = {
-	LuckyTide = "Spell_EggLuck", ShellShine = "Spell_EggLuck", TrawlNet = "Spell_EggLuck",
-	CoinSplash = "Spell_Coins", PennyPouch = "Spell_Coins", SunkenGold = "Spell_Coins", TreasureTide = "Spell_Treasure",
-	QuickHatch = "Spell_HatchSpeed", ZippyShells = "Spell_HatchSpeed", SeaBreeze = "Spell_HatchSpeed", DeepCurrent = "Spell_Whirlpool",
-	SharpFins = "Spell_Damage", BarnacleBite = "Spell_Damage", ReefRoar = "Spell_Damage", TidalFury = "Spell_Fang", LeviathanRage = "Spell_Fang",
-	DoubleHaul = "Spell_Haul", WhirlpoolHaul = "Spell_Haul",
-	ToughScales = "Spell_Health", BubbleShield = "Spell_Health", CoralArmor = "Spell_Health",
-	FuseCharm = "Spell_FuseLuck", MoonFuse = "Spell_Moon",
-	PearlRain = "Spell_Pearls", PearlDiver = "Spell_Pearls", PearlStorm = "Spell_Pearls",
-	GoldenTouch = "Spell_GoldenEgg", RainbowRipple = "Spell_Mutation", StormSurge = "Spell_Storm",
-	KrakenBlessing = "Spell_Kraken", AbyssAwakening = "Spell_Abyss", AbyssCrown = "Spell_Abyss",
-	TidalCrown = "Spell_Crown", KingTide = "Spell_King",
+	LuckyTide = "Spell_EggLuck",
+	ShellShine = "Spell_EggLuck",
+	TrawlNet = "Spell_EggLuck",
+	CoinSplash = "Spell_Coins",
+	PennyPouch = "Spell_Coins",
+	SunkenGold = "Spell_Coins",
+	TreasureTide = "Spell_Treasure",
+	QuickHatch = "Spell_HatchSpeed",
+	ZippyShells = "Spell_HatchSpeed",
+	SeaBreeze = "Spell_HatchSpeed",
+	DeepCurrent = "Spell_Whirlpool",
+	SharpFins = "Spell_Damage",
+	BarnacleBite = "Spell_Damage",
+	ReefRoar = "Spell_Damage",
+	TidalFury = "Spell_Fang",
+	LeviathanRage = "Spell_Fang",
+	DoubleHaul = "Spell_Haul",
+	WhirlpoolHaul = "Spell_Haul",
+	ToughScales = "Spell_Health",
+	BubbleShield = "Spell_Health",
+	CoralArmor = "Spell_Health",
+	FuseCharm = "Spell_FuseLuck",
+	MoonFuse = "Spell_Moon",
+	PearlRain = "Spell_Pearls",
+	PearlDiver = "Spell_Pearls",
+	PearlStorm = "Spell_Pearls",
+	GoldenTouch = "Spell_GoldenEgg",
+	RainbowRipple = "Spell_Mutation",
+	StormSurge = "Spell_Storm",
+	KrakenBlessing = "Spell_Kraken",
+	AbyssAwakening = "Spell_Abyss",
+	AbyssCrown = "Spell_Abyss",
+	TidalCrown = "Spell_Crown",
+	KingTide = "Spell_King",
 }
 for _, sp in Config.SPELLS do
 	local art = Config.SPELL_ICON[sp.id]
@@ -1058,8 +1180,167 @@ Config.QUESTS = {
 		dig = { label = "Dig up %d treasures", minutes = 6, pearls = 8 },
 		lighthouse = { label = "Lighthouse chests to open: %d", minutes = 8, pearls = 8 },
 		dive = { label = "Finish Cave Rush", minutes = 6, pearls = 8 },
+		-- net cannon quests (used once Config.REDO.live is on: see `liveOrder`)
+		catch = { label = "Net %d sea monsters", minutes = 6, pearls = 6 },
+		catchRare = { label = "Net %d monsters of 2 stars or more", minutes = 10, pearls = 10 },
+		catchFar = { label = "Net %d monsters in your furthest sea", minutes = 8, pearls = 8 },
+		catchGold = { label = "Net %d Golden or Rainbow monsters", minutes = 14, pearls = 14 },
 	},
 	order = { "kills", "hatch", "fuse", "fish", "sell", "boss", "cove", "dig", "lighthouse", "dive" },
+	liveOrder = { "catch", "catchRare", "catchFar", "kills", "fuse", "sell", "boss", "catchGold" },
+}
+
+---------------------------------------------------------------------------
+-- THE REDO (docs/REDO_PLAN.md): catch monsters with a NET CANNON instead of rods and eggs.
+-- 6 ships stand side by side at the pier, bows facing one shared LANE out to sea. Monsters leap
+-- out of the water all along the lane; anyone can net any of them (first net to land wins). The
+-- lane is split into SEAS (bands), nearest first; further seas have better stars. Your RANK sets
+-- the furthest sea your cannon reaches; CANNON upgrades make it reload faster, net wider and luckier.
+-- Battles and fusing stay as they are. While `live` is false the old game runs unchanged.
+---------------------------------------------------------------------------
+Config.REDO = {
+	live = false, -- flip on when the lane, cannon and new island are in (stage 4 of the plan)
+	shipStage = 3, -- every player gets this one fixed hull (Config.SHIP_STAGES[3], the Brigantine)
+	-- World layout (server/RedoWorld). World -Z is "out to sea": the island sits at the origin, the
+	-- ships stand side by side in front of it with their bows pointing -Z, the lane runs on from the bows.
+	shipSpacing = 100, -- studs between ship centres (a hull is SHIP_WIDTH = 68 wide)
+	shipZ = -178, -- world z of every ship's centre
+	islandRadius = 80, -- how deep the island is (z), from its centre
+	islandHalfWidth = 190, -- how wide it is (x), from its centre: it runs along the dock
+	vendorSpacing = 56, -- studs between the vendor stalls
+	dockZ = -84, -- world z of the dock's outer edge (sterns just past it)
+	bowZ = -268, -- world z of the bow line, where lane distances are measured from
+	cannon = Vector3.new(0, 4, -78),
+	cannonAsset = 73207312877396, -- the five Blender cannon tiers (assets/cannons/build_cannons.py) -- the bow net cannon (ship space; Y = muzzle height above the deck)
+	board = { 44, 52 }, -- ship z of the port rail gap the boarding ramp from the dock lands in (stern castle starts at 71)
+	-- The cliff plots (user, 2026-12-13): the ships are gone; each player owns a plot on a sea cliff.
+	-- Plot i stands where ship i stood (Config.redoShipCf, plot space: -Z = towards the lane). Its
+	-- ground is `deckY` above the sea, the cliff edge is at plot z `edgeZ`, a water pen sits in the
+	-- middle and the net cannon stands at the edge (`cannon` above, plot space on the ground).
+	deckY = 18,
+	edgeZ = -84, -- plot z of the cliff edge (the cannon at z -78 stands just inside it)
+	backZ = 60, -- plot z of the plateau's back edge (a grassy ramp runs down to the island from here)
+	pen = { x = 36, z0 = -12, z1 = 36, depth = 6, inset = 7 }, -- water pen: half width, z span, depth; nests sit `inset` in from its rim
+	arenas = { -- battle arena centres, behind the island (x, z), one per ship
+		{ -170, 210 },
+		{ 0, 210 },
+		{ 170, 210 },
+		{ -170, 370 },
+		{ 0, 370 },
+		{ 170, 370 },
+	},
+}
+-- The new world shows in Studio from now on, so the redo can be built and tested there, while live
+-- servers keep the old one until `live` is switched on.
+Config.REDO.world = Config.REDO.live or game:GetService("RunService"):IsStudio()
+
+-- Ship i's centre (sea level) and facing: bow towards -Z
+function Config.redoShipCf(i: number): CFrame
+	local R = Config.REDO
+	local p = Vector3.new((i - (Config.SHIP_COUNT + 1) / 2) * R.shipSpacing, Config.SEA_LEVEL, R.shipZ)
+	return CFrame.lookAt(p, p - Vector3.zAxis)
+end
+
+-- A point on the lane: `x` across (0 = the middle), `dist` studs out from the bow line
+function Config.lanePoint(x: number, dist: number, y: number?): Vector3
+	return Vector3.new(x, y or Config.SEA_LEVEL, Config.REDO.bowZ - dist)
+end
+
+-- The seas, nearest first (reuses the old fishing zones). `element` = the species pool (nil = any
+-- element, and 2-star hybrids can leap there too). `level` = the level a catch starts at (it can be a
+-- level higher, Config.LANE.levelUpChance, and never goes past what your depth allows).
+Config.SEAS = {
+	{ id = "Shallows", name = "Sunny Shallows", element = "Tide", level = 1, color = Color3.fromRGB(80, 210, 255) },
+	{ id = "Kelp", name = "Kelp Forest", element = "Coral", level = 1, color = Color3.fromRGB(90, 220, 120) },
+	{ id = "Reef", name = "Coral Reef", element = "Storm", level = 1, color = Color3.fromRGB(255, 120, 170) },
+	{ id = "Wreck", name = "Shipwreck Graveyard", element = "Abyss", level = 2, color = Color3.fromRGB(200, 160, 90) },
+	{ id = "Glimmer", name = "Glimmer Lagoon", element = "Tide", level = 2, color = Color3.fromRGB(120, 235, 255) },
+	{ id = "Frostkelp", name = "Frost Kelp", element = "Coral", level = 3, color = Color3.fromRGB(170, 230, 255) },
+	{ id = "Thunder", name = "Thunder Reef", element = "Storm", level = 3, color = Color3.fromRGB(255, 230, 80) },
+	{ id = "Ghostwreck", name = "Ghost Fleet", element = "Abyss", level = 4, color = Color3.fromRGB(150, 255, 200) },
+	{ id = "Vents", name = "Lava Vents", element = "Coral", level = 4, color = Color3.fromRGB(255, 120, 40) },
+	{ id = "Crystal", name = "Crystal Caves", element = "Tide", level = 5, color = Color3.fromRGB(140, 200, 255) },
+	{ id = "Stormdeep", name = "Storm Deep", element = "Storm", level = 5, color = Color3.fromRGB(200, 255, 90) },
+	{ id = "Ember", name = "Ember Trench", element = "Abyss", level = 6, color = Color3.fromRGB(255, 70, 90) },
+	{ id = "Midnight", name = "Midnight Zone", element = nil, level = 6, color = Color3.fromRGB(120, 110, 255) },
+	{ id = "Maw", name = "Maw's Doorstep", element = nil, level = 7, color = Color3.fromRGB(255, 60, 200) },
+}
+-- Star odds (1..4 stars) in the nearest and the furthest sea; seas between are blended evenly.
+-- 5 stars and up still only come from fusing (and the Divine, below).
+Config.SEA_STARS_NEAR = { 88, 10, 2, 0 }
+Config.SEA_STARS_FAR = { 30, 40, 22, 8 }
+-- The Divine Tide Sovereign can leap in the last two seas (very rarely, Net Luck helps)
+Config.SEA_DIVINE = { fromSea = 13, chance = 1 / 900 }
+
+-- Lane layout and the leaps (studs and seconds). The lane starts SEA_GAP past the bows and each
+-- sea is `seaLength` deep, so sea i spans [start + (i-1) * seaLength, start + i * seaLength).
+Config.LANE = {
+	start = 30, -- bow line -> start of sea 1
+	seaLength = 60,
+	alivePerSea = 4, -- leapers in the air or about to jump, per sea at once (more with players, below)
+	alivePerPlayer = 0.5, -- + this per player in the server
+	airtime = { 1.8, 2.6 }, -- seconds a leap lasts
+	height = { 12, 24 }, -- leap apex above the water
+	hop = { 10, 26 }, -- sideways / forward travel during a leap
+	gap = { 0.8, 2.6 }, -- seconds under water before the next leap
+	levelUpChance = 0.2,
+	baseScale = 2.2, -- leaper model scale in sea 1 (scale 1 = about 3 studs tall)
+	sizeGrowth = 0.1, -- leapers look this much bigger per sea out (easier to see far away)
+	halfWidth = 300, -- the lane spans x = -halfWidth .. halfWidth (all six ships' bows)
+}
+
+-- The net cannon on every bow. Reload, net size and luck are cannon upgrades; range comes from rank.
+Config.CANNON = {
+	reload = 2.2, -- seconds between shots at Fast Reload 0
+	netSpeed = 150, -- studs a second
+	netRadius = 6, -- hit radius at Bigger Net 0
+	reelSeconds = 1.6, -- the catch reels back to the ship this fast
+	aimSlack = 0.35, -- how far (seconds) a shot's timing may be off from the server's clock
+	dice = { 1, 1, 1.5, 1.5, 2, 3 }, -- the two luck dice rolled on every catch (multiplied together)
+	-- the bow cannon's look and firing sound grow with your total cannon upgrade levels (Reload +
+	-- Net Size + Luck + Golden Net, 35 max). Sound slot = "NetCannon" .. tier.
+	tiers = {
+		{ name = "Driftwood", from = 0 },
+		{ name = "Iron Harpooner", from = 6 },
+		{ name = "Brass Blaster", from = 14 },
+		{ name = "Coral Crystal", from = 22 },
+		{ name = "Kraken Royal", from = 30 },
+	},
+	holdSeconds = 1.1, -- after the net hits, the netted monster drifts in slow motion while the luck dice roll
+	starUpChance = 0.06, -- chance a catch comes up one star higher, times the luck (dice x Net Luck x luck boosts), max 60%
+}
+-- Cannon upgrades (the UPGRADES vendor on the island). Price of level L = Stats.stagePrice(1 + L * stageStep, minutes).
+Config.CANNON_UPGRADES = {
+	Reload = { name = "Fast Reload", desc = "Shoot 8% faster per level", max = 10, minutes = 6, stageStep = 1.2, per = 0.08, icon = "Clock" },
+	NetSize = { name = "Bigger Net", desc = "+10% net size per level", max = 10, minutes = 6, stageStep = 1.2, per = 0.1, icon = "Net" },
+	Luck = { name = "Net Luck", desc = "+10% better stars per level", max = 10, minutes = 8, stageStep = 1.4, per = 0.1, icon = "Luck" },
+	Golden = { name = "Golden Net", desc = "+20% Golden and Rainbow catches per level", max = 5, minutes = 10, stageStep = 2.5, per = 0.2, icon = "Star" },
+}
+Config.CANNON_UPGRADE_ORDER = { "Reload", "NetSize", "Luck", "Golden" }
+
+-- Ranks (the RANK UP vendor). Rank r reaches seas 1..Stats.rankCap(r). Ranking up costs coins
+-- (`RANK.minutes` of battle income at the stage you are expected to be at) and needs a depth.
+Config.RANK = {
+	firstCap = 2, -- rank 1 nets in seas 1-2
+	step = 1, -- each rank opens one more sea
+	minutes = 12,
+	stagePerRank = 1.4, -- rank r is priced for battle stage 1 + (r - 1) * this
+	depthPerRank = 18, -- rank r -> r + 1 needs best depth (r - 1) * this
+}
+Config.RANK_TITLES = {
+	"Deckhand",
+	"Net Tosser",
+	"Sailor",
+	"Bosun",
+	"Harpooner",
+	"First Mate",
+	"Captain",
+	"Sea Ranger",
+	"Storm Rider",
+	"Deep Diver",
+	"Tide Master",
+	"Sea Legend",
+	"Monster King",
 }
 Config.REBIRTH = { firstDepth = 60, perRebirth = 15, max = 10, coinBonus = 0.4, pearlsPerMark = 40, eggStars = 2 }
 -- Badges (0 = not created yet). Create them in Creator Hub > Badges and paste the ids here.
@@ -1120,6 +1401,60 @@ Config.ICONS = {
 }
 
 ---------------------------------------------------------------------------
+-- The UI kit's art (client/Kit, ported from the cake game; the images live in the same group).
+---------------------------------------------------------------------------
+Config.UI_TEX = {
+	Checker = "rbxassetid://109633678419718",
+	Stripes = "rbxassetid://101194285864095",
+	Sunburst = "rbxassetid://137747806317271", -- behind reveal cards (UI.rays)
+}
+-- 3D-rendered icons. Names not listed here fall back to Kit/Icons' drawn ones.
+Config.UI_ICONS = {
+	coin = "rbxassetid://133256088395998",
+	star = "rbxassetid://86023445330439",
+	heart = "rbxassetid://131807197696436",
+	gem = "rbxassetid://131808971157373",
+	gift = "rbxassetid://83457527680696",
+	ticket = "rbxassetid://127893235439672",
+	lock = "rbxassetid://133911932430448",
+	clock = "rbxassetid://131631506679452",
+	clover = "rbxassetid://83394427117941",
+	trophy = "rbxassetid://120085878709058",
+	gear = "rbxassetid://76654524626515",
+	crown = "rbxassetid://92120450565050",
+	book = "rbxassetid://103154622914455",
+	person = "rbxassetid://84207864886847",
+	rebirth = "rbxassetid://89105565105638",
+	shop = "rbxassetid://127691894098111",
+	flask = "rbxassetid://105176209170560",
+	pin = "rbxassetid://82417551029303",
+	dice = "rbxassetid://117995588709807",
+	luckydie = "rbxassetid://128242165216972", -- a blank white die that tints (the luck dice roll)
+	flame = "rbxassetid://88315103177652",
+} :: { [string]: string }
+Config.UI_ICON_ALIAS = { tag = "shop", bag = "shop" } :: { [string]: string }
+-- the stud look on buttons, bars, pills and title bars (never big backgrounds)
+Config.STUD_TEXTURE = "rbxassetid://97312918832868"
+Config.STUD_TILE = 2
+Config.VFX = {
+	Glow = "rbxassetid://122141146976432",
+	Sparkle = "rbxassetid://109750773328189",
+	Streak = "rbxassetid://122606807464747",
+	Shockwave = "rbxassetid://80212034327408",
+	Burst = "rbxassetid://123536622292431", -- 4x4 flipbook
+	Star = "rbxassetid://87619790344467",
+	Heart = "rbxassetid://110100928566639",
+	Coin = "rbxassetid://119631959961714", -- coloured gold
+	Ring = "rbxassetid://71043366466741",
+	Flare = "rbxassetid://106048496795889",
+	Smoke = "rbxassetid://104550347092168",
+	Rays = "rbxassetid://84284608560962",
+	Lightning = "rbxassetid://136453031662148",
+	Rainbow = "rbxassetid://119635133000928", -- coloured, for trails
+	Splat = "rbxassetid://103730554124687", -- 4x4 flipbook (net splash)
+}
+
+---------------------------------------------------------------------------
 -- Sounds (rbxassetid, 0 = silent until uploaded)
 ---------------------------------------------------------------------------
 -- Generated with ElevenLabs (assets/audio), uploaded to the group.
@@ -1129,6 +1464,12 @@ Config.SOUNDS = {
 	-- fishing and Ship Workshop (assets/audio, ElevenLabs): the cannon boom, the chime as the hook
 	-- passes a zone, the egg popping out of its nest, the rod cast, the workshop upgrade
 	Cannon = 71295962741418,
+	-- the bow net cannon's shot, one per tier (Config.CANNON.tiers; assets/audio/NetCannon1..5.mp3)
+	NetCannon1 = 116485745059101,
+	NetCannon2 = 106024936642210,
+	NetCannon3 = 99336769689601,
+	NetCannon4 = 126209359942546,
+	NetCannon5 = 112002451419183,
 	ZoneChime = 110832657525357,
 	EggPop = 87204529640023,
 	Cast = 105307309435251,

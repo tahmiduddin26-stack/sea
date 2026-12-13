@@ -588,7 +588,8 @@ function ExtrasService.init()
 	end)
 	task.spawn(refreshFriends)
 	-- hub stands (built by WorldBuilder) open menus on the client; the Abyss Crate rolls here
-	local hub = workspace:WaitForChild("World"):WaitForChild("Harbour")
+	-- (the redo's island has no old hub: an empty stand-in so this never waits forever)
+	local hub = if Config.REDO.world then Instance.new("Folder") else workspace:WaitForChild("World"):WaitForChild("Harbour")
 	for _, d in hub:GetDescendants() do
 		if d:IsA("ProximityPrompt") and d.Name == "LimitedPrompt" then
 			d.Triggered:Connect(function(player)

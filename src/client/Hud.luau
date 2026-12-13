@@ -115,7 +115,11 @@ local function iconButton(parent: Instance, icon: string, text: string, size: nu
 end
 
 local function badge(parent: GuiObject, key: string): TextLabel
-	local f = UI.new("Frame", { Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, -14, 0, -2), BackgroundColor3 = C.Coral, Visible = false, ZIndex = 4, Parent = parent }, { UI.corner(13), UI.stroke(2.5) })
+	local f = UI.new(
+		"Frame",
+		{ Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, -14, 0, -2), BackgroundColor3 = C.Coral, Visible = false, ZIndex = 4, Parent = parent },
+		{ UI.corner(13), UI.stroke(2.5) }
+	)
 	local l = UI.label({ Text = "", Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), ZIndex = 5, Parent = f })
 	badges[key] = l
 	return l
@@ -187,7 +191,17 @@ function Hud.splash(text: string, color: Color3?)
 	if not root then
 		return
 	end
-	local l = UI.label({ Text = text, TextColor3 = color or C.Gold, MaxText = 56, Stroke = 4, Size = UDim2.fromOffset(700, 70), Position = UDim2.fromScale(0.5, 0.36), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 20, Parent = root })
+	local l = UI.label({
+		Text = text,
+		TextColor3 = color or C.Gold,
+		MaxText = 56,
+		Stroke = 4,
+		Size = UDim2.fromOffset(700, 70),
+		Position = UDim2.fromScale(0.5, 0.36),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = 20,
+		Parent = root,
+	})
 	UI.pop(l, 0.3)
 	task.delay(1.4, function()
 		UI.tween(l, 0.5, { Position = UDim2.fromScale(0.5, 0.3), TextTransparency = 1 })
@@ -247,16 +261,47 @@ function Hud.spellCast(id: string, banner: string?)
 	UI.tween(dim, 0.25, { BackgroundTransparency = 0.55 })
 
 	local W, H = 380, 310
-	local scroll = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(W + 30, H + 40), Position = UDim2.fromScale(0.5, 0.45), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 1, Parent = holder })
+	local scroll = UI.new(
+		"Frame",
+		{ BackgroundTransparency = 1, Size = UDim2.fromOffset(W + 30, H + 40), Position = UDim2.fromScale(0.5, 0.45), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 1, Parent = holder }
+	)
 	local sc = UI.new("UIScale", { Scale = 0.85, Parent = scroll })
 	UI.tween(sc, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
 	-- the parchment grows downward from the top roller, clipped so its contents are revealed as it unrolls
-	local paper = UI.new("Frame", { BackgroundColor3 = C.Panel, BorderSizePixel = 0, ClipsDescendants = true, Size = UDim2.fromOffset(W, 0), Position = UDim2.new(0.5, 0, 0, 20), AnchorPoint = Vector2.new(0.5, 0), ZIndex = Z + 1, Parent = scroll }, { UI.stroke(3) })
+	local paper = UI.new(
+		"Frame",
+		{
+			BackgroundColor3 = C.Panel,
+			BorderSizePixel = 0,
+			ClipsDescendants = true,
+			Size = UDim2.fromOffset(W, 0),
+			Position = UDim2.new(0.5, 0, 0, 20),
+			AnchorPoint = Vector2.new(0.5, 0),
+			ZIndex = Z + 1,
+			Parent = scroll,
+		},
+		{ UI.stroke(3) }
+	)
 	local function roller(y: number): Frame
-		local bar = UI.new("Frame", { BackgroundColor3 = C.PlankDark, Size = UDim2.fromOffset(W + 30, 24), Position = UDim2.new(0.5, 0, 0, y), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 4, Parent = scroll }, { UI.corner(10), UI.stroke(3) })
+		local bar = UI.new(
+			"Frame",
+			{ BackgroundColor3 = C.PlankDark, Size = UDim2.fromOffset(W + 30, 24), Position = UDim2.new(0.5, 0, 0, y), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 4, Parent = scroll },
+			{ UI.corner(10), UI.stroke(3) }
+		)
 		for _, sx in { 0, 1 } do
 			-- brass caps on both ends
-			UI.new("Frame", { BackgroundColor3 = C.Brass, Size = UDim2.fromOffset(18, 30), Position = UDim2.new(sx, if sx == 0 then 4 else -4, 0.5, 0), AnchorPoint = Vector2.new(sx, 0.5), ZIndex = Z + 5, Parent = bar }, { UI.corner(8), UI.stroke(2.5) })
+			UI.new(
+				"Frame",
+				{
+					BackgroundColor3 = C.Brass,
+					Size = UDim2.fromOffset(18, 30),
+					Position = UDim2.new(sx, if sx == 0 then 4 else -4, 0.5, 0),
+					AnchorPoint = Vector2.new(sx, 0.5),
+					ZIndex = Z + 5,
+					Parent = bar,
+				},
+				{ UI.corner(8), UI.stroke(2.5) }
+			)
 		end
 		return bar
 	end
@@ -267,20 +312,92 @@ function Hud.spellCast(id: string, banner: string?)
 	Sound.play("Click", 0.6, 0.9)
 
 	-- the spell in a brass porthole (like the menus' close button ring)
-	local ring = UI.new("Frame", { BackgroundColor3 = C.Brass, Size = UDim2.fromOffset(120, 120), Position = UDim2.new(0.5, 0, 0, 16), AnchorPoint = Vector2.new(0.5, 0), ZIndex = Z + 2, Parent = paper }, { UI.corner(120), UI.stroke(4) })
-	local glass = UI.new("Frame", { BackgroundColor3 = Color3.fromRGB(32, 96, 150), Size = UDim2.fromOffset(98, 98), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 2, Parent = ring }, { UI.corner(98), UI.stroke(3) })
-	UI.new("ImageLabel", { BackgroundTransparency = 1, Image = I[sp.icon], Size = UDim2.fromOffset(84, 84), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 3, Parent = glass })
+	local ring = UI.new(
+		"Frame",
+		{ BackgroundColor3 = C.Brass, Size = UDim2.fromOffset(120, 120), Position = UDim2.new(0.5, 0, 0, 16), AnchorPoint = Vector2.new(0.5, 0), ZIndex = Z + 2, Parent = paper },
+		{ UI.corner(120), UI.stroke(4) }
+	)
+	local glass = UI.new(
+		"Frame",
+		{ BackgroundColor3 = Color3.fromRGB(32, 96, 150), Size = UDim2.fromOffset(98, 98), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 2, Parent = ring },
+		{ UI.corner(98), UI.stroke(3) }
+	)
+	UI.new(
+		"ImageLabel",
+		{ BackgroundTransparency = 1, Image = I[sp.icon], Size = UDim2.fromOffset(84, 84), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 3, Parent = glass }
+	)
 	-- the name hangs on a plank sign
-	UI.plank({ Text = sp.name, Color = C.Plank, MaxText = 28, TextColor = C.Brass, Size = UDim2.fromOffset(300, 44), Position = UDim2.new(0.5, 0, 0, 148), AnchorPoint = Vector2.new(0.5, 0), ZIndex = Z + 2, Parent = paper })
-	UI.label({ Text = sp.desc, Stroke = 0, TextColor3 = C.Ink, MaxText = 24, Size = UDim2.fromOffset(W - 40, 30), Position = UDim2.new(0.5, 0, 0, 204), AnchorPoint = Vector2.new(0.5, 0), ZIndex = Z + 2, Parent = paper })
-	UI.label({ Text = if banner then string.upper(r.name) else ("for " .. sp.minutes .. " min"), Stroke = 0, TextColor3 = if banner then col else C.Deep, MaxText = 20, Size = UDim2.fromOffset(W - 40, 24), Position = UDim2.new(0.5, 0, 0, 238), AnchorPoint = Vector2.new(0.5, 0), ZIndex = Z + 2, Parent = paper })
+	UI.plank({
+		Text = sp.name,
+		Color = C.Plank,
+		MaxText = 28,
+		TextColor = C.Brass,
+		Size = UDim2.fromOffset(300, 44),
+		Position = UDim2.new(0.5, 0, 0, 148),
+		AnchorPoint = Vector2.new(0.5, 0),
+		ZIndex = Z + 2,
+		Parent = paper,
+	})
+	UI.label({
+		Text = sp.desc,
+		Stroke = 0,
+		TextColor3 = C.Ink,
+		MaxText = 24,
+		Size = UDim2.fromOffset(W - 40, 30),
+		Position = UDim2.new(0.5, 0, 0, 204),
+		AnchorPoint = Vector2.new(0.5, 0),
+		ZIndex = Z + 2,
+		Parent = paper,
+	})
+	UI.label({
+		Text = if banner then string.upper(r.name) else ("for " .. sp.minutes .. " min"),
+		Stroke = 0,
+		TextColor3 = if banner then col else C.Deep,
+		MaxText = 20,
+		Size = UDim2.fromOffset(W - 40, 24),
+		Position = UDim2.new(0.5, 0, 0, 238),
+		AnchorPoint = Vector2.new(0.5, 0),
+		ZIndex = Z + 2,
+		Parent = paper,
+	})
 	if banner then
-		UI.label({ Text = banner, TextColor3 = C.Gold, MaxText = 34, Size = UDim2.fromOffset(W, 40), Position = UDim2.new(0.5, 0, 0, -2), AnchorPoint = Vector2.new(0.5, 1), ZIndex = Z + 6, Parent = scroll })
+		UI.label({
+			Text = banner,
+			TextColor3 = C.Gold,
+			MaxText = 34,
+			Size = UDim2.fromOffset(W, 40),
+			Position = UDim2.new(0.5, 0, 0, -2),
+			AnchorPoint = Vector2.new(0.5, 1),
+			ZIndex = Z + 6,
+			Parent = scroll,
+		})
 		Sound.play(if sp.rarity >= 3 then "Win" else "Coin", 0.7)
 	end
 	-- the wax seal: rarity colour, its stars pressed in, stamped on after the scroll is open
-	local seal = UI.new("Frame", { BackgroundColor3 = col:Lerp(Color3.new(0, 0, 0), 0.15), Size = UDim2.fromOffset(62, 62), Position = UDim2.new(1, -52, 1, -46), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 3, Visible = false, Parent = paper }, { UI.corner(62), UI.stroke(3) })
-	UI.label({ Text = string.rep("★", sp.rarity), TextColor3 = col:Lerp(Color3.new(1, 1, 1), 0.65), Stroke = 1.5, MaxText = 20, Size = UDim2.fromScale(0.8, 0.5), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 4, Parent = seal })
+	local seal = UI.new(
+		"Frame",
+		{
+			BackgroundColor3 = col:Lerp(Color3.new(0, 0, 0), 0.15),
+			Size = UDim2.fromOffset(62, 62),
+			Position = UDim2.new(1, -52, 1, -46),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			ZIndex = Z + 3,
+			Visible = false,
+			Parent = paper,
+		},
+		{ UI.corner(62), UI.stroke(3) }
+	)
+	UI.label({
+		Text = string.rep("★", sp.rarity),
+		TextColor3 = col:Lerp(Color3.new(1, 1, 1), 0.65),
+		Stroke = 1.5,
+		MaxText = 20,
+		Size = UDim2.fromScale(0.8, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = Z + 4,
+		Parent = seal,
+	})
 	local sealScale = UI.new("UIScale", { Scale = 2.2, Parent = seal })
 	task.delay(0.5, function()
 		if not seal.Parent then
@@ -304,7 +421,19 @@ function Hud.spellCast(id: string, banner: string?)
 			end
 			local d = math.random(10, 26)
 			local x = math.random(-W / 2 + 20, W / 2 - 20)
-			local b = UI.new("Frame", { BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.75, Size = UDim2.fromOffset(d, d), Position = UDim2.new(0.5, x, 0.45, H / 2 - 10), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = Z + 6, Parent = holder }, { UI.corner(d), UI.stroke(2, Color3.new(1, 1, 1)) })
+			local b = UI.new(
+				"Frame",
+				{
+					BackgroundColor3 = Color3.new(1, 1, 1),
+					BackgroundTransparency = 0.75,
+					Size = UDim2.fromOffset(d, d),
+					Position = UDim2.new(0.5, x, 0.45, H / 2 - 10),
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					ZIndex = Z + 6,
+					Parent = holder,
+				},
+				{ UI.corner(d), UI.stroke(2, Color3.new(1, 1, 1)) }
+			)
 			UI.tween(b, 1.3, { Position = UDim2.new(0.5, x + math.random(-30, 30), 0.45, -H / 2 - 20), BackgroundTransparency = 1 }, Enum.EasingStyle.Sine)
 			local st = b:FindFirstChildOfClass("UIStroke")
 			if st then
@@ -348,12 +477,40 @@ local function nextAnnounce()
 	-- in ink, and a wax seal in the brag's colour
 	local ribbon = UI.plank({ Color = C.Plank, Size = UDim2.fromOffset(600, 62), Position = UDim2.new(0.5, 0, 0, -70), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 800, Parent = screenRoot })
 	for _, x in { 90, 510 } do
-		UI.new("Frame", { BackgroundColor3 = C.Rope, BorderSizePixel = 0, Size = UDim2.fromOffset(5, 260), Position = UDim2.fromOffset(x, 4), AnchorPoint = Vector2.new(0.5, 1), ZIndex = 799, Parent = ribbon }, { UI.stroke(1.5) })
+		UI.new(
+			"Frame",
+			{ BackgroundColor3 = C.Rope, BorderSizePixel = 0, Size = UDim2.fromOffset(5, 260), Position = UDim2.fromOffset(x, 4), AnchorPoint = Vector2.new(0.5, 1), ZIndex = 799, Parent = ribbon },
+			{ UI.stroke(1.5) }
+		)
 	end
 	local strip = UI.panel({ Color = C.Panel, Radius = 8, Size = UDim2.new(1, -76, 1, -16), Position = UDim2.new(0, 56, 0, 8), ZIndex = 801, Parent = ribbon })
-	UI.label({ Text = a.text, TextColor3 = C.Ink, Stroke = 0, MaxText = 22, Size = UDim2.new(1, -20, 0.8, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 802, Parent = strip })
-	local seal = UI.new("Frame", { BackgroundColor3 = a.color, BorderSizePixel = 0, Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(30, 31), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 802, Parent = ribbon }, { UI.corner(17), UI.stroke(2.5) })
-	UI.label({ Text = "!", TextColor3 = C.Ink, Stroke = 0, MaxText = 24, Size = UDim2.fromScale(1, 0.8), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 803, Parent = seal })
+	UI.label({
+		Text = a.text,
+		TextColor3 = C.Ink,
+		Stroke = 0,
+		MaxText = 22,
+		Size = UDim2.new(1, -20, 0.8, 0),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = 802,
+		Parent = strip,
+	})
+	local seal = UI.new(
+		"Frame",
+		{ BackgroundColor3 = a.color, BorderSizePixel = 0, Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(30, 31), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 802, Parent = ribbon },
+		{ UI.corner(17), UI.stroke(2.5) }
+	)
+	UI.label({
+		Text = "!",
+		TextColor3 = C.Ink,
+		Stroke = 0,
+		MaxText = 24,
+		Size = UDim2.fromScale(1, 0.8),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		ZIndex = 803,
+		Parent = seal,
+	})
 	UI.rivet(ribbon, UDim2.new(1, -16, 0.5, 0)).ZIndex = 802
 	UI.tween(ribbon, 0.35, { Position = UDim2.new(0.5, 0, 0, 120) }, Enum.EasingStyle.Back)
 	local Sound = require(script.Parent.Sound) :: any
@@ -393,7 +550,10 @@ function Hud.flyCoins(worldPos: Vector3, count: number)
 	local ty = (target.AbsolutePosition.Y - inset.Y + 28) / scale
 	local sx, sy = (sp.X - inset.X) / scale, (sp.Y - inset.Y) / scale
 	for k = 1, math.clamp(count, 1, 8) do
-		local img = UI.new("ImageLabel", { BackgroundTransparency = 1, Image = I.Coin, Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(sx, sy), ZIndex = 15, Parent = root })
+		local img = UI.new(
+			"ImageLabel",
+			{ BackgroundTransparency = 1, Image = I.Coin, Size = UDim2.fromOffset(34, 34), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(sx, sy), ZIndex = 15, Parent = root }
+		)
 		local mid = UDim2.fromOffset(sx + math.random(-70, 70), sy + math.random(-70, 10))
 		task.spawn(function()
 			UI.tween(img, 0.22, { Position = mid }, Enum.EasingStyle.Quad)
@@ -408,7 +568,14 @@ function Hud.flyCoins(worldPos: Vector3, count: number)
 	end
 end
 local function popNumber(lbl: TextLabel, delta: number, color: Color3)
-	local p = UI.label({ Text = "+" .. Format.abbrev(delta), TextColor3 = color, Size = UDim2.fromOffset(120, 30), Position = UDim2.new(0, lbl.TextBounds.X + 10, 0, 2), TextXAlignment = Enum.TextXAlignment.Left, Parent = lbl })
+	local p = UI.label({
+		Text = "+" .. Format.abbrev(delta),
+		TextColor3 = color,
+		Size = UDim2.fromOffset(120, 30),
+		Position = UDim2.new(0, lbl.TextBounds.X + 10, 0, 2),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = lbl,
+	})
 	UI.tween(p, 0.9, { Position = UDim2.new(0, lbl.TextBounds.X + 10, 0, -26), TextTransparency = 1 })
 	task.delay(0.95, function()
 		p:Destroy()
@@ -449,9 +616,14 @@ local function currency(y: number, icon: string, size: number, infoName: string)
 	hit.Activated:Connect(function()
 		fire(infoName)
 	end)
-	local q = UI.new("Frame", { Name = "Info", BackgroundColor3 = C.Brass, Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0, 120, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 4, Parent = f }, { UI.corner(22), UI.stroke(2) })
+	local q = UI.new(
+		"Frame",
+		{ Name = "Info", BackgroundColor3 = C.Brass, Size = UDim2.fromOffset(22, 22), Position = UDim2.new(0, 120, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 4, Parent = f },
+		{ UI.corner(22), UI.stroke(2) }
+	)
 	UI.label({ Text = "?", Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Stroke = 1.5, ZIndex = 5, Parent = q })
-	local amount = UI.label({ Text = "0", TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(190, size * 0.78), Position = UDim2.new(0, size + 6, 0.11, 0), Stroke = 3, MaxText = 40, Parent = f })
+	local amount =
+		UI.label({ Text = "0", TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromOffset(190, size * 0.78), Position = UDim2.new(0, size + 6, 0.11, 0), Stroke = 3, MaxText = 40, Parent = f })
 	-- keep the "?" snug against the number as it grows (788K, 1.2M ...)
 	-- (TextBounds is useless for scaled text, so the width is estimated from the digit count)
 	amount:GetPropertyChangedSignal("Text"):Connect(function()
@@ -468,23 +640,47 @@ end
 local function buildDepthBar()
 	depthBar = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(600, 150), Position = UDim2.new(0.5, 0, 0, 4), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = root })
 	depthLbl = UI.label({ Text = "Depth 1", Size = UDim2.fromOffset(200, 36), Position = UDim2.new(0.5, 0, 0, 0), AnchorPoint = Vector2.new(0.5, 0), Stroke = 3, Parent = depthBar })
-	stageLbl = UI.label({ Text = "", TextColor3 = Color3.fromRGB(150, 225, 255), Size = UDim2.fromOffset(260, 18), Position = UDim2.new(0.5, 0, 0, 34), AnchorPoint = Vector2.new(0.5, 0), Parent = depthBar })
+	stageLbl =
+		UI.label({ Text = "", TextColor3 = Color3.fromRGB(150, 225, 255), Size = UDim2.fromOffset(260, 18), Position = UDim2.new(0.5, 0, 0, 34), AnchorPoint = Vector2.new(0.5, 0), Parent = depthBar })
 	UI.new("Frame", { BackgroundColor3 = C.Ink, Size = UDim2.fromOffset(470, 6), Position = UDim2.new(0.5, 0, 0, 70), AnchorPoint = Vector2.new(0.5, 0.5), Parent = depthBar }, { UI.corner(3) })
 	for i = 1, Config.STAGE_LENGTH do
 		local x = (i - 1) / (Config.STAGE_LENGTH - 1)
 		local pos = UDim2.new(0.5, -235 + x * 470, 0, 70)
 		if i == Config.MINIBOSS_AT or i == Config.STAGE_LENGTH then
-			local img = UI.new("ImageLabel", { BackgroundColor3 = Color3.fromRGB(60, 70, 95), Image = if i == Config.STAGE_LENGTH then I.Boss else I.Skull, Size = UDim2.fromOffset(34, 34), Position = pos, AnchorPoint = Vector2.new(0.5, 0.5), Parent = depthBar }, { UI.corner(8), UI.stroke(2.5) })
+			local img = UI.new(
+				"ImageLabel",
+				{
+					BackgroundColor3 = Color3.fromRGB(60, 70, 95),
+					Image = if i == Config.STAGE_LENGTH then I.Boss else I.Skull,
+					Size = UDim2.fromOffset(34, 34),
+					Position = pos,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Parent = depthBar,
+				},
+				{ UI.corner(8), UI.stroke(2.5) }
+			)
 			dots[i] = img
 		else
-			dots[i] = UI.new("Frame", { Size = UDim2.fromOffset(18, 18), Position = pos, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(60, 70, 95), Parent = depthBar }, { UI.corner(9), UI.stroke(2.5) })
+			dots[i] = UI.new(
+				"Frame",
+				{ Size = UDim2.fromOffset(18, 18), Position = pos, AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(60, 70, 95), Parent = depthBar },
+				{ UI.corner(9), UI.stroke(2.5) }
+			)
 		end
 	end
-	local enemyBar = UI.new("Frame", { Size = UDim2.fromOffset(400, 26), Position = UDim2.new(0.5, 0, 0, 98), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(40, 30, 50), Parent = depthBar }, { UI.corner(8), UI.stroke(3) })
+	local enemyBar = UI.new(
+		"Frame",
+		{ Size = UDim2.fromOffset(400, 26), Position = UDim2.new(0.5, 0, 0, 98), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(40, 30, 50), Parent = depthBar },
+		{ UI.corner(8), UI.stroke(3) }
+	)
 	enemyFill = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.White, Parent = enemyBar }, { UI.corner(8), UI.gradient(C.Coral) })
 	enemyName = UI.label({ Text = "", TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(0.7, 0, 0.8, 0), Position = UDim2.new(0, 10, 0.1, 0), ZIndex = 2, Parent = enemyBar })
 	enemyHpLbl = UI.label({ Text = "", TextXAlignment = Enum.TextXAlignment.Right, Size = UDim2.new(0.3, -10, 0.8, 0), Position = UDim2.new(0.7, 0, 0.1, 0), ZIndex = 2, Parent = enemyBar })
-	bossTimer = UI.new("Frame", { Size = UDim2.fromOffset(300, 12), Position = UDim2.new(0.5, 0, 0, 130), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(40, 30, 50), Visible = false, Parent = depthBar }, { UI.corner(6), UI.stroke(2.5) })
+	bossTimer = UI.new(
+		"Frame",
+		{ Size = UDim2.fromOffset(300, 12), Position = UDim2.new(0.5, 0, 0, 130), AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = Color3.fromRGB(40, 30, 50), Visible = false, Parent = depthBar },
+		{ UI.corner(6), UI.stroke(2.5) }
+	)
 	bossFill = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Gold, Parent = bossTimer }, { UI.corner(6) })
 	-- restart-style speed button + Retreat, to the right of the title like the reference
 	speedBtn = UI.button({ Text = "", Color = C.Gold, Size = UDim2.fromOffset(70, 36), Position = UDim2.new(0.5, 118, 0, 0), Parent = depthBar }, function()
@@ -556,8 +752,8 @@ function Hud.refresh()
 	shown.coins, shown.pearls = snap.coins, snap.pearls
 	-- festival shells: a counter of their own while the Tide Festival runs
 	local shells = snap.shells or 0
-	local festival = State.now() < Config.EVENT.endsAt
-	;(shellLbl.Parent :: GuiObject).Visible = festival
+	local festival = State.now() < Config.EVENT.endsAt;
+	(shellLbl.Parent :: GuiObject).Visible = festival
 	if festival and shown.shells >= 0 and shells > shown.shells then
 		popNumber(shellLbl, shells - shown.shells, Color3.fromRGB(255, 160, 60))
 	end
@@ -597,7 +793,10 @@ function Hud.refresh()
 	-- Sell sits beside it once the tutorial is done (the server won't sell before that)
 	local hasEgg = snap.carrying ~= nil
 	for _, nest in snap.nests do
-		if nest.kind == "egg" then hasEgg = true break end
+		if nest.kind == "egg" then
+			hasEgg = true
+			break
+		end
 	end
 	sellBtn.Visible = snap.tutorial >= Config.TUTORIAL_DONE and (monsters > 0 or hasEgg) and not Hud.inBattle and not Hud.fuseOpen
 	-- toasts ride above the tray so the two never overlap
@@ -700,14 +899,24 @@ function Hud.init(screen: ScreenGui)
 		end
 	end)
 	-- FIGHT + Team Power
-	fightBtn = UI.button({ Text = "FIGHT!", Color = C.Coral, Size = UDim2.fromOffset(190, 58), Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = root }, function()
-		fire("Fight")
-	end)
+	fightBtn = UI.button(
+		{ Text = "FIGHT!", Color = C.Coral, Size = UDim2.fromOffset(190, 58), Position = UDim2.new(0.5, 0, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = root },
+		function()
+			fire("Fight")
+		end
+	)
 	-- Pick Team: to the right of FIGHT, same height, a different colour so the two read apart
-	teamBtn = UI.button({ Text = "Pick Team", Color = C.Sea, Size = UDim2.fromOffset(150, 58), Position = UDim2.new(0.5, 205, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = root }, function()
-		fire("Team")
-	end)
-	slotBadge = UI.new("Frame", { BackgroundColor3 = C.Coral, Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -6, 0, 2), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 5, Parent = teamBtn }, { UI.corner(14), UI.stroke(2.5) })
+	teamBtn = UI.button(
+		{ Text = "Pick Team", Color = C.Sea, Size = UDim2.fromOffset(150, 58), Position = UDim2.new(0.5, 205, 0, 8), AnchorPoint = Vector2.new(0.5, 0), Visible = false, Parent = root },
+		function()
+			fire("Team")
+		end
+	)
+	slotBadge = UI.new(
+		"Frame",
+		{ BackgroundColor3 = C.Coral, Size = UDim2.fromOffset(28, 28), Position = UDim2.new(1, -6, 0, 2), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 5, Parent = teamBtn },
+		{ UI.corner(14), UI.stroke(2.5) }
+	)
 	UI.label({ Text = "!", Size = UDim2.fromScale(0.8, 0.8), Position = UDim2.fromScale(0.1, 0.1), ZIndex = 6, Parent = slotBadge })
 	local pwr = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(240, 30), Position = UDim2.new(0.5, 0, 1, 6), AnchorPoint = Vector2.new(0.5, 0), Parent = fightBtn })
 	UI.new("ImageLabel", { BackgroundTransparency = 1, Image = I.Swords, Size = UDim2.fromOffset(30, 30), Parent = pwr })
@@ -716,7 +925,15 @@ function Hud.init(screen: ScreenGui)
 
 	-- banner
 	-- a solid rounded sea-blue pill: no dark fade behind the words, so they stay crisp
-	banner = UI.panel({ Size = UDim2.fromOffset(600, 50), Position = UDim2.new(0.5, 0, 0, 116), AnchorPoint = Vector2.new(0.5, 0), Color = Color3.fromRGB(40, 140, 235), Radius = 25, Visible = false, Parent = root })
+	banner = UI.panel({
+		Size = UDim2.fromOffset(600, 50),
+		Position = UDim2.new(0.5, 0, 0, 116),
+		AnchorPoint = Vector2.new(0.5, 0),
+		Color = Color3.fromRGB(40, 140, 235),
+		Radius = 25,
+		Visible = false,
+		Parent = root,
+	})
 	bannerLbl = UI.label({ Text = "", MaxText = 28, Size = UDim2.new(1, -40, 0.72, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Stroke = 2.5, Parent = banner })
 
 	-- NEXT GOAL: one line under FIGHT (where the tutorial banner sat) that always shows the nearest
@@ -724,9 +941,23 @@ function Hud.init(screen: ScreenGui)
 	-- free gift, Floor 2, a team slot, the next boss. Only after the tutorial, never during a fight.
 	local goal = UI.plank({ Color = C.Plank, Size = UDim2.fromOffset(440, 46), Position = UDim2.new(0.5, 0, 0, 116), AnchorPoint = Vector2.new(0.5, 0), Parent = root })
 	goal.Visible = false
-	local goalTag = UI.plank({ Text = "NEXT", Color = C.Brass, TextColor = C.Ink, MaxText = 16, Size = UDim2.fromOffset(64, 30), Position = UDim2.new(0, 8, 0.5, 0), AnchorPoint = Vector2.new(0, 0.5), ZIndex = 2, Parent = goal })
+	local goalTag = UI.plank({
+		Text = "NEXT",
+		Color = C.Brass,
+		TextColor = C.Ink,
+		MaxText = 16,
+		Size = UDim2.fromOffset(64, 30),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		ZIndex = 2,
+		Parent = goal,
+	})
 	local goalLbl = UI.label({ Text = "", MaxText = 20, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -92, 0, 24), Position = UDim2.fromOffset(82, 4), ZIndex = 2, Parent = goal })
-	local barBack = UI.new("Frame", { BackgroundColor3 = C.PlankDark, BorderSizePixel = 0, Size = UDim2.new(1, -92, 0, 8), Position = UDim2.fromOffset(82, 31), ZIndex = 2, Parent = goal }, { UI.corner(4) })
+	local barBack = UI.new(
+		"Frame",
+		{ BackgroundColor3 = C.PlankDark, BorderSizePixel = 0, Size = UDim2.new(1, -92, 0, 8), Position = UDim2.fromOffset(82, 31), ZIndex = 2, Parent = goal },
+		{ UI.corner(4) }
+	)
 	local barFill = UI.new("Frame", { BackgroundColor3 = C.Kelp, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), ZIndex = 3, Parent = barBack }, { UI.corner(4) })
 	local lastGoalKey = ""
 	-- the goal to show now: (key, text, fraction 0..1, ready-now?)
@@ -822,10 +1053,26 @@ function Hud.init(screen: ScreenGui)
 	end)
 
 	-- settings gear (placed by Hud.setMode below)
-	settingsBtn = UI.button({ Text = "", Color = C.Plank, Radius = 28, Size = UDim2.fromOffset(56, 56), Position = UDim2.new(1, -14, 1, -14), AnchorPoint = Vector2.new(1, 1), Parent = root }, function()
-		fire("Settings")
-	end)
-	UI.new("ImageLabel", { BackgroundTransparency = 1, Image = "rbxasset://textures/ui/Settings/MenuBarIcons/GameSettingsTab.png", ImageColor3 = C.Panel, ScaleType = Enum.ScaleType.Fit, Size = UDim2.fromScale(0.62, 0.62), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), ZIndex = 2, Parent = settingsBtn })
+	settingsBtn = UI.button(
+		{ Text = "", Color = C.Plank, Radius = 28, Size = UDim2.fromOffset(56, 56), Position = UDim2.new(1, -14, 1, -14), AnchorPoint = Vector2.new(1, 1), Parent = root },
+		function()
+			fire("Settings")
+		end
+	)
+	UI.new(
+		"ImageLabel",
+		{
+			BackgroundTransparency = 1,
+			Image = "rbxasset://textures/ui/Settings/MenuBarIcons/GameSettingsTab.png",
+			ImageColor3 = C.Panel,
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.fromScale(0.62, 0.62),
+			Position = UDim2.fromScale(0.5, 0.5),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			ZIndex = 2,
+			Parent = settingsBtn,
+		}
+	)
 
 	-- currencies (pearls above coins, coins bigger)
 	pearlLbl = currency(-118, I.Pearl, 44, "InfoPearls")
@@ -894,12 +1141,18 @@ function Hud.init(screen: ScreenGui)
 	iconButton(leftCol, I.Shop, "Shop", 60, function()
 		fire("Shop")
 	end)
-	badge(iconButton(leftCol, I.Event, "Event", 60, function()
-		fire("Event")
-	end), "Event")
-	badge(iconButton(leftCol, I.Index, "Index", 60, function()
-		fire("Index")
-	end), "Index")
+	badge(
+		iconButton(leftCol, I.Event, "Event", 60, function()
+			fire("Event")
+		end),
+		"Event"
+	)
+	badge(
+		iconButton(leftCol, I.Index, "Index", 60, function()
+			fire("Index")
+		end),
+		"Index"
+	)
 	local teamBtn = iconButton(leftCol, I.Team, "Team", 60, function()
 		fire("Team")
 	end)
@@ -911,7 +1164,8 @@ function Hud.init(screen: ScreenGui)
 	giftLbl = teamCount -- (kept for refresh symmetry)
 
 	-- right column: one entry point for the Robux shop
-	rightCol = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(140, 300), Position = UDim2.new(1, -10, 0.5, -30), AnchorPoint = Vector2.new(1, 0.5), Visible = false, Parent = root })
+	rightCol =
+		UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(140, 300), Position = UDim2.new(1, -10, 0.5, -30), AnchorPoint = Vector2.new(1, 0.5), Visible = false, Parent = root })
 	rightLayout = UI.new("UIListLayout", { Padding = UDim.new(0, 18), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Top, Parent = rightCol })
 	iconButton(rightCol, I.Speed, "Boosts", 70, function()
 		fire("Shop")
@@ -936,18 +1190,48 @@ function Hud.init(screen: ScreenGui)
 			end
 			local friends = tonumber(player:GetAttribute("Friends")) or 0
 			if friends > 0 then
-				local chip = UI.new("Frame", { BackgroundColor3 = Color3.fromRGB(20, 30, 60), BackgroundTransparency = 0.2, Size = UDim2.fromOffset(52, 56) }, { UI.corner(10), UI.stroke(2.5, C.Kelp) })
-				UI.new("ImageLabel", { BackgroundTransparency = 1, Image = I.Team, Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0.5, 0, 0, 2), AnchorPoint = Vector2.new(0.5, 0), Parent = chip })
-				UI.label({ Text = "+" .. math.floor(friends * Config.FRIEND_BOOST * 100) .. "%", TextColor3 = C.Kelp, MaxText = 14, Size = UDim2.new(1, -4, 0, 16), Position = UDim2.fromOffset(2, 37), Parent = chip })
+				local chip = UI.new(
+					"Frame",
+					{ BackgroundColor3 = Color3.fromRGB(20, 30, 60), BackgroundTransparency = 0.2, Size = UDim2.fromOffset(52, 56) },
+					{ UI.corner(10), UI.stroke(2.5, C.Kelp) }
+				)
+				UI.new(
+					"ImageLabel",
+					{ BackgroundTransparency = 1, Image = I.Team, Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0.5, 0, 0, 2), AnchorPoint = Vector2.new(0.5, 0), Parent = chip }
+				)
+				UI.label({
+					Text = "+" .. math.floor(friends * Config.FRIEND_BOOST * 100) .. "%",
+					TextColor3 = C.Kelp,
+					MaxText = 14,
+					Size = UDim2.new(1, -4, 0, 16),
+					Position = UDim2.fromOffset(2, 37),
+					Parent = chip,
+				})
 				chip.LayoutOrder = -2
 				chip.Parent = spellRow
 			end
 			-- bought luck boosts (Fuse Luck / Insane Fuse Luck, x2 Luck 30m): icon, "x2" and a countdown,
 			-- with a gold edge so they read as the Robux boosts they are
 			local function boostChip(icon: string, mult: number, left: number)
-				local chip = UI.new("Frame", { BackgroundColor3 = Color3.fromRGB(20, 30, 60), BackgroundTransparency = 0.2, Size = UDim2.fromOffset(52, 56), LayoutOrder = -1 }, { UI.corner(10), UI.stroke(2.5, C.Gold) })
-				UI.new("ImageLabel", { BackgroundTransparency = 1, Image = icon, Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0.5, 0, 0, 2), AnchorPoint = Vector2.new(0.5, 0), Parent = chip })
-				UI.label({ Text = "x" .. mult, TextColor3 = C.Gold, MaxText = 14, Size = UDim2.fromOffset(26, 16), Position = UDim2.new(1, -2, 0, 0), AnchorPoint = Vector2.new(1, 0), ZIndex = 2, Parent = chip })
+				local chip = UI.new(
+					"Frame",
+					{ BackgroundColor3 = Color3.fromRGB(20, 30, 60), BackgroundTransparency = 0.2, Size = UDim2.fromOffset(52, 56), LayoutOrder = -1 },
+					{ UI.corner(10), UI.stroke(2.5, C.Gold) }
+				)
+				UI.new(
+					"ImageLabel",
+					{ BackgroundTransparency = 1, Image = icon, Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0.5, 0, 0, 2), AnchorPoint = Vector2.new(0.5, 0), Parent = chip }
+				)
+				UI.label({
+					Text = "x" .. mult,
+					TextColor3 = C.Gold,
+					MaxText = 14,
+					Size = UDim2.fromOffset(26, 16),
+					Position = UDim2.new(1, -2, 0, 0),
+					AnchorPoint = Vector2.new(1, 0),
+					ZIndex = 2,
+					Parent = chip,
+				})
 				UI.label({ Text = Format.time(left), MaxText = 14, Size = UDim2.new(1, -4, 0, 16), Position = UDim2.fromOffset(2, 37), Parent = chip })
 				chip.Parent = spellRow
 			end
@@ -974,8 +1258,23 @@ function Hud.init(screen: ScreenGui)
 					if left > 0 then
 						-- a little wooden tag with a brass edge and a bar in the spell's rarity colour
 						local chip = UI.new("Frame", { BackgroundColor3 = C.Plank, Size = UDim2.fromOffset(52, 56) }, { UI.corner(10), UI.stroke(3, C.Ink) })
-						UI.new("Frame", { BackgroundColor3 = Config.RARITY[sp.rarity].color, BorderSizePixel = 0, Size = UDim2.new(1, -16, 0, 4), Position = UDim2.new(0.5, 0, 0, 3), AnchorPoint = Vector2.new(0.5, 0), ZIndex = 3, Parent = chip }, { UI.corner(2) })
-						UI.new("ImageLabel", { BackgroundTransparency = 1, Image = I[sp.icon], Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0.5, 0, 0, 2), AnchorPoint = Vector2.new(0.5, 0), Parent = chip })
+						UI.new(
+							"Frame",
+							{
+								BackgroundColor3 = Config.RARITY[sp.rarity].color,
+								BorderSizePixel = 0,
+								Size = UDim2.new(1, -16, 0, 4),
+								Position = UDim2.new(0.5, 0, 0, 3),
+								AnchorPoint = Vector2.new(0.5, 0),
+								ZIndex = 3,
+								Parent = chip,
+							},
+							{ UI.corner(2) }
+						)
+						UI.new(
+							"ImageLabel",
+							{ BackgroundTransparency = 1, Image = I[sp.icon], Size = UDim2.fromOffset(34, 34), Position = UDim2.new(0.5, 0, 0, 2), AnchorPoint = Vector2.new(0.5, 0), Parent = chip }
+						)
 						UI.label({ Text = Format.time(left), MaxText = 14, Size = UDim2.new(1, -4, 0, 16), Position = UDim2.fromOffset(2, 37), Parent = chip })
 						chip.Parent = spellRow
 					end
@@ -986,7 +1285,19 @@ function Hud.init(screen: ScreenGui)
 	end)
 
 	-- Powers card (bottom left, above the currencies)
-	powersCard = UI.new("TextButton", { Text = "", BackgroundColor3 = Color3.fromRGB(10, 20, 40), BackgroundTransparency = 0.3, Size = UDim2.fromOffset(250, 62), Position = UDim2.new(0, 10, 1, -194), Visible = false, Parent = root }, { UI.corner(12), UI.stroke(2.5) })
+	powersCard = UI.new(
+		"TextButton",
+		{
+			Text = "",
+			BackgroundColor3 = Color3.fromRGB(10, 20, 40),
+			BackgroundTransparency = 0.3,
+			Size = UDim2.fromOffset(250, 62),
+			Position = UDim2.new(0, 10, 1, -194),
+			Visible = false,
+			Parent = root,
+		},
+		{ UI.corner(12), UI.stroke(2.5) }
+	)
 	UI.new("ImageLabel", { BackgroundTransparency = 1, Image = I.Power, Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(4, 3), Parent = powersCard })
 	UI.label({ Text = "Tide Powers", TextColor3 = C.Gold, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -70, 0, 28), Position = UDim2.fromOffset(64, 4), Parent = powersCard })
 	UI.label({ Name = "Sub", Text = "", TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -70, 0, 22), Position = UDim2.fromOffset(64, 34), Parent = powersCard })
@@ -1017,7 +1328,20 @@ function Hud.init(screen: ScreenGui)
 	sellBtn.Visible = false
 	local sl = sellBtn:FindFirstChild("Label") :: TextLabel
 	-- a round ring around the heart; its line fades in and out (the heart itself doesn't move)
-	local ring = UI.new("Frame", { Name = "FuseRing", BackgroundTransparency = 1, Size = UDim2.new(1, 8, 1, 8), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Visible = false, ZIndex = 0, Parent = fuseBtn }, { UI.corner(999) })
+	local ring = UI.new(
+		"Frame",
+		{
+			Name = "FuseRing",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 8, 1, 8),
+			Position = UDim2.fromScale(0.5, 0.5),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Visible = false,
+			ZIndex = 0,
+			Parent = fuseBtn,
+		},
+		{ UI.corner(999) }
+	)
 	fuseRing = UI.new("UIStroke", { Thickness = 5, Color = Color3.fromRGB(255, 150, 210), ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = ring })
 	task.spawn(function()
 		while fuseRing.Parent do
@@ -1035,13 +1359,18 @@ function Hud.init(screen: ScreenGui)
 	sl.Size = UDim2.new(1.2, 0, 0, 30)
 	sl.Position = UDim2.new(0.5, 0, 0.62, 0)
 	hotbar = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(70, 70), Position = UDim2.new(0.5, 90, 1, -16), AnchorPoint = Vector2.new(0, 1), Visible = false, Parent = root })
-	hotbarSlot = UI.new("Frame", { BackgroundColor3 = Color3.fromRGB(20, 40, 80), BackgroundTransparency = 0.25, Size = UDim2.fromScale(1, 1), Parent = hotbar }, { UI.corner(10), UI.stroke(3, Color3.fromRGB(80, 200, 255)) })
+	hotbarSlot = UI.new(
+		"Frame",
+		{ BackgroundColor3 = Color3.fromRGB(20, 40, 80), BackgroundTransparency = 0.25, Size = UDim2.fromScale(1, 1), Parent = hotbar },
+		{ UI.corner(10), UI.stroke(3, Color3.fromRGB(80, 200, 255)) }
+	)
 	UI.label({ Text = "1", Size = UDim2.fromOffset(16, 16), Position = UDim2.fromOffset(4, 2), ZIndex = 3, Parent = hotbar })
 
 	-- toasts
 	-- on the screen itself (not the HUD frame) with a huge ZIndex so a message is never hidden
 	-- behind a menu, e.g. the "not enough pearls" error over the Egg Shop
-	toastHolder = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(480, 200), Position = UDim2.new(0.5, 0, 1, -140), AnchorPoint = Vector2.new(0.5, 1), ZIndex = 1000, Parent = screen })
+	toastHolder =
+		UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromOffset(480, 200), Position = UDim2.new(0.5, 0, 1, -140), AnchorPoint = Vector2.new(0.5, 1), ZIndex = 1000, Parent = screen })
 	UI.new("UIListLayout", { Padding = UDim.new(0, 6), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Center, Parent = toastHolder })
 
 	State.Changed:Connect(Hud.refresh)
@@ -1070,6 +1399,26 @@ function Hud.init(screen: ScreenGui)
 	end)
 	local _ = player
 	local _g = giftLbl
+	-- The redo world has its own kit HUD (client/SeaHud). Of this one only the battle bar (depth,
+	-- enemy, retreat), the banner and the toasts stay; everything else is held hidden, and the
+	-- screen goes above the redo's menus so a toast or a battle result is never behind a window.
+	if Config.REDO.world then
+		screen.DisplayOrder = 30
+		local keep = { [depthBar] = true, [banner] = true }
+		local hidden = {}
+		for _, ch in root:GetChildren() do
+			if ch:IsA("GuiObject") and not keep[ch] then
+				table.insert(hidden, ch)
+			end
+		end
+		RunService.Heartbeat:Connect(function()
+			for _, g in hidden do
+				if g.Visible then
+					g.Visible = false
+				end
+			end
+		end)
+	end
 end
 
 function Hud.fuseButton(): GuiObject

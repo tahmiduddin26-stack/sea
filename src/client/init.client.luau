@@ -59,16 +59,77 @@ TapFight.init(screen) -- tap to help in fights: rage meter, SUPER SPLASH, combo,
 Guide.init(screen)
 NpcView.init()
 require(script.AdminPanel).init(screen)
-require(script.MissionView).init(screen)
+-- the old world's extras (missions, rods, ship stages, Cave Rush, crates) are not in the redo
+local REDO = Config.REDO.world
+if not REDO then
+	require(script.MissionView).init(screen)
+end
 require(script.InviteTask).init(screen) -- daily "invite a friend" pop-up after 5 minutes
-require(script.RodSkip).init(screen) -- pay coins to shorten a rod cooldown, next to the rod
-require(script.ShipUpgrade).init(screen) -- "Upgrade your ship!" the moment you can afford the next stage
-require(script.CaveInvite).init(screen) -- until you've tried Cave Rush: an invite that flies you there
-require(script.SwimTimer).init(screen)
-require(script.CrateView).init(screen)
+if not REDO then
+	require(script.RodSkip).init(screen) -- pay coins to shorten a rod cooldown, next to the rod
+	require(script.ShipUpgrade).init(screen) -- "Upgrade your ship!" the moment you can afford the next stage
+	require(script.CaveInvite).init(screen) -- until you've tried Cave Rush: an invite that flies you there
+	require(script.SwimTimer).init(screen)
+	require(script.CrateView).init(screen)
+end
 local CannonView = require(script.CannonView)
 local CaveDiveView = require(script.CaveDiveView)
 CaveDiveView.init(screen)
+require(script.LaneView).init() -- the redo: monsters leaping in the lane, nets in flight
+local NetCannon = require(script.NetCannon)
+NetCannon.init() -- the redo: man your cliff net cannon
+if REDO then
+	require(script.CannonDeploy).init() -- the mini cannon on your back grows into the big one at your cliff
+end
+
+-- the redo's kit HUD and menus (docs/REDO_PLAN.md stage 5)
+if Config.REDO.world then
+	local SeaHud = require(script.SeaHud)
+	local SeaMenus = require(script.SeaMenus)
+	SeaMenus.init()
+	SeaHud.on("open", SeaMenus.open)
+	SeaHud.on("menuOpen", SeaMenus.isOpen)
+	SeaHud.on("cannonActive", NetCannon.isActive)
+	SeaHud.on("inBattle", function()
+		return Hud.inBattle
+	end)
+	local fighting = false
+	SeaHud.on("battle", function()
+		if fighting then
+			return
+		end
+		fighting = true
+		local ok, msg = State.action("Fight")
+		if not ok and msg then
+			Hud.toast(msg, C.Coral)
+		end
+		fighting = false
+	end)
+	-- NET CANNON: step up to your own bow cannon and man it
+	SeaHud.on("cannon", function()
+		local idx = player:GetAttribute("Ship")
+		local cannon: Model? = nil
+		for _, d in workspace:GetDescendants() do
+			if d.Name == "NetCannon" and d:IsA("Model") and d:GetAttribute("ShipIndex") == idx then
+				cannon = d
+				break
+			end
+		end
+		local pivot = cannon and cannon:GetAttribute("Pivot")
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if typeof(pivot) ~= "CFrame" or not hrp then
+			Hud.toast("Your ship isn't ready yet", C.Coral)
+			return
+		end
+		local pos = (pivot * CFrame.new(0, -0.5, 9)).Position
+		hrp.CFrame = CFrame.lookAt(pos, pos + pivot.LookVector)
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		task.wait(0.1)
+		NetCannon.enter()
+	end)
+	task.spawn(SeaHud.init)
+end
 
 -- HUD buttons
 local busy = false
@@ -95,10 +156,12 @@ end)
 local FuseView = require(script.FuseView)
 FuseView.init()
 require(script.FittingView).init()
-require(script.Travel).init(screen) -- fast travel: HUD button + the bow launch cannon
-require(script.VendorMarks).init()
-require(script.LighthouseView).init(screen) -- climb timer + chest countdowns
-require(script.DigView).init() -- the treasure-dig cinematic
+if not REDO then
+	require(script.Travel).init(screen) -- fast travel: HUD button + the bow launch cannon
+	require(script.VendorMarks).init()
+	require(script.LighthouseView).init(screen) -- climb timer + chest countdowns
+	require(script.DigView).init() -- the treasure-dig cinematic
+end
 Hud.on("Fuse", FuseView.hint)
 Hud.on("Shop", Menus.shop)
 Hud.on("Index", Menus.index)
@@ -120,7 +183,22 @@ end)
 
 -- world prompts that open menus or Robux prompts (the server never needs to see these)
 local ProximityPromptService = game:GetService("ProximityPromptService")
-local VENDOR_OF = { EventPrompt = "Event", SpellPrompt = "Spellbook", ShopPrompt = "Shop", MuseumPrompt = "Index", PowerPrompt = "Powers", GiftPrompt = "Gifts", TeamPrompt = "Team", EggShopPrompt = "EggShop", GuidePrompt = "Guide", DockyardPrompt = "Dockyard", CardsPrompt = "Cards", CannonGamePrompt = "Cannon", RebirthPrompt = "Rebirth", QuestPrompt = "Quests" }
+local VENDOR_OF = {
+	EventPrompt = "Event",
+	SpellPrompt = "Spellbook",
+	ShopPrompt = "Shop",
+	MuseumPrompt = "Index",
+	PowerPrompt = "Powers",
+	GiftPrompt = "Gifts",
+	TeamPrompt = "Team",
+	EggShopPrompt = "EggShop",
+	GuidePrompt = "Guide",
+	DockyardPrompt = "Dockyard",
+	CardsPrompt = "Cards",
+	CannonGamePrompt = "Cannon",
+	RebirthPrompt = "Rebirth",
+	QuestPrompt = "Quests",
+}
 -- a prompt on screen owns the X button (its default gamepad key), so X-to-fight waits
 local shownPrompts = 0
 ProximityPromptService.PromptShown:Connect(function()
@@ -148,10 +226,10 @@ ProximityPromptService.PromptTriggered:Connect(function(pp: ProximityPrompt, who
 	elseif pp.Name == "PowerPrompt" then
 		Menus.powers()
 	elseif pp.Name == "QuestPrompt" then
-			Menus.quests()
-		elseif pp.Name == "RebirthPrompt" then
-			Menus.rebirth()
-		elseif pp.Name == "GiftPrompt" then
+		Menus.quests()
+	elseif pp.Name == "RebirthPrompt" then
+		Menus.rebirth()
+	elseif pp.Name == "GiftPrompt" then
 		Menus.gifts()
 	elseif pp.Name == "TeamPrompt" then
 		Menus.team()
@@ -162,14 +240,14 @@ ProximityPromptService.PromptTriggered:Connect(function(pp: ProximityPrompt, who
 	elseif pp.Name == "GuidePrompt" then
 		Menus.guide()
 	elseif pp.Name == "CardsPrompt" and State.snapshot and not (State.snapshot.drip and State.snapshot.drip.cove) then
-			-- not open yet (staggered unlocks): the server says when
-			local ok, msg = State.action("DripCheck", "cove")
-			if ok then
-				MiniGames.cove()
-			else
-				Hud.toast(msg or "Not open yet", C.Gold)
-			end
-		elseif pp.Name == "CardsPrompt" then
+		-- not open yet (staggered unlocks): the server says when
+		local ok, msg = State.action("DripCheck", "cove")
+		if ok then
+			MiniGames.cove()
+		else
+			Hud.toast(msg or "Not open yet", C.Gold)
+		end
+	elseif pp.Name == "CardsPrompt" then
 		MiniGames.cove()
 	elseif pp.Name == "CaveDivePrompt" then
 		CaveDiveView.open()
@@ -188,7 +266,9 @@ ProximityPromptService.PromptTriggered:Connect(function(pp: ProximityPrompt, who
 		Menus.prompt("Product", pp:GetAttribute("Product") :: string)
 	elseif pp.Name == "FlagPrompt" then
 		local ship = pp:FindFirstAncestorOfClass("Model")
-		if ship and ship:GetAttribute("Owner") == player.UserId then Menus.shipFlag() end
+		if ship and ship:GetAttribute("Owner") == player.UserId then
+			Menus.shipFlag()
+		end
 	end
 end)
 -- controller shortcuts (with on-screen hints while a pad is used)
@@ -213,7 +293,7 @@ end)
 Gamepad.bind(Enum.KeyCode.ButtonY, function()
 	if Hud.inBattle then
 		TapFight.super()
-	else
+	elseif not Config.REDO.world then -- (in the redo, Y is the HUD's action button)
 		FuseView.hint()
 	end
 end)

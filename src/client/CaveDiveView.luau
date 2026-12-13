@@ -434,6 +434,9 @@ end
 function View.init(screen: ScreenGui)
 	rootGui = screen
 	task.spawn(function()
+		if Config.REDO.world then
+			return -- (no Cave Rush in the redo)
+		end
 		local world = workspace:WaitForChild("World")
 		local anchor = world:WaitForChild("Harbour"):WaitForChild("CaveDiveEntrance"):WaitForChild("Anchor")
 		local plaque = UI.new("BillboardGui", { Name = "OxygenRefill", Size = UDim2.fromOffset(288, 55), StudsOffsetWorldSpace = Vector3.new(0, 5.7, 0), LightInfluence = 0, MaxDistance = 45, Parent = anchor })

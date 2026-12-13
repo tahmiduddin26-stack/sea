@@ -108,6 +108,12 @@ function DataService.defaultData()
 		spellUntil = {}, -- spell id -> os.time it runs out
 		coveHatchUntil = 0,
 		shipFlag = { color = "Coral", emblem = "Plain" },
+		-- the redo (Config.REDO): net cannon progress
+		rank = 1, -- sets the furthest sea the cannon reaches (Stats.rankCap)
+		cannon = { Reload = 0, NetSize = 0, Luck = 0, Golden = 0 }, -- cannon upgrade levels
+		totalCatches = 0, -- monsters netted (the catches leaderboard)
+		bestSea = 0, -- the furthest sea you have netted in
+		redoV = 0, -- 1 once this save went through the redo migration
 	}
 end
 
@@ -127,6 +133,34 @@ local function reconcile(data: any)
 		if data.upgrades[k] == nil then
 			data.upgrades[k] = v
 		end
+	end
+	for k, v in def.cannon do
+		if data.cannon[k] == nil then
+			data.cannon[k] = v
+		end
+	end
+	-- The old tutorial is all about the egg rod; in the redo world it is skipped (a net cannon
+	-- tutorial replaces it in a later stage of docs/REDO_PLAN.md)
+	if Config.REDO.world and (data.tutorial or 1) < Config.TUTORIAL_DONE then
+		data.tutorial = Config.TUTORIAL_DONE
+		data.introSeen = true
+	end
+	-- The redo (Config.REDO): no eggs and one fixed ship. Runs once, and only when the redo is live.
+	-- Monsters, coins, fuses and owned nests stay. Eggs still in a nest are paid out as coins (what
+	-- they would have sold for) and the nest is freed; the ship stage is set to the fixed hull.
+	if Config.REDO.live and (data.redoV or 0) < 1 then
+		data.redoV = 1
+		local paid = 0
+		for idx, nest in data.nests do
+			if nest.kind == "egg" and nest.egg then
+				local e = nest.egg
+				paid += Stats.eggPrice(e.sp, e.lvl or 1, e.stars, 0)
+				data.nests[idx] = nil
+			end
+		end
+		data.coins = (data.coins or 0) + paid
+		data.redoEggCoins = paid -- shown once on the welcome back card
+		data.shipStage = Config.REDO.shipStage
 	end
 	-- the team cap was lowered: an old save can't keep more slots than the cap
 	if (data.teamSlots or 0) > Config.TEAM_MAX then

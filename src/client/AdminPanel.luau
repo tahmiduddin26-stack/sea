@@ -54,11 +54,42 @@ local ROWS: { { label: string, cmd: string, n: number?, color: Color3? } } = {
 
 function AdminPanel.init(screen: ScreenGui)
 	local function build()
-		local tab = UI.button({ Text = "ADMIN", Color = C.Deep, Size = UDim2.fromOffset(110, 40), Position = UDim2.new(0, 170, 0, 8), Parent = screen }, nil)
+		-- (in the redo world the kit wallet owns the top left: the tab sits bottom left instead)
+		local redo = Config.REDO.world
+		local tab = UI.button({ Text = "ADMIN", Color = C.Deep, Size = UDim2.fromOffset(110, 40), Position = if redo then UDim2.new(0, 14, 1, -50) else UDim2.new(0, 170, 0, 8), Parent = screen }, nil)
 		tab.ZIndex = 40
-		local panel = UI.panel({ Name = "AdminPanel", Size = UDim2.fromOffset(330, 560), Position = UDim2.new(0, 170, 0, 54), Visible = false, ZIndex = 40, Parent = screen })
-		UI.label({ Text = if game:GetService("RunService"):IsStudio() then "Admin (Studio)" else "ADMIN: LIVE SERVER", MaxText = 26, Size = UDim2.new(1, -20, 0, 34), Position = UDim2.fromOffset(10, 6), TextColor3 = C.Gold, ZIndex = 41, Parent = panel })
-		local scroll = UI.new("ScrollingFrame", { BackgroundTransparency = 1, Size = UDim2.new(1, -20, 1, -50), Position = UDim2.fromOffset(10, 44), ScrollBarThickness = 6, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), BorderSizePixel = 0, ZIndex = 41, Parent = panel })
+		local panel = UI.panel({
+			Name = "AdminPanel",
+			Size = UDim2.fromOffset(330, 560),
+			Position = if redo then UDim2.new(0, 14, 1, -58) else UDim2.new(0, 170, 0, 54),
+			AnchorPoint = if redo then Vector2.new(0, 1) else Vector2.zero,
+			Visible = false,
+			ZIndex = 40,
+			Parent = screen,
+		})
+		UI.label({
+			Text = if game:GetService("RunService"):IsStudio() then "Admin (Studio)" else "ADMIN: LIVE SERVER",
+			MaxText = 26,
+			Size = UDim2.new(1, -20, 0, 34),
+			Position = UDim2.fromOffset(10, 6),
+			TextColor3 = C.Gold,
+			ZIndex = 41,
+			Parent = panel,
+		})
+		local scroll = UI.new(
+			"ScrollingFrame",
+			{
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -20, 1, -50),
+				Position = UDim2.fromOffset(10, 44),
+				ScrollBarThickness = 6,
+				AutomaticCanvasSize = Enum.AutomaticSize.Y,
+				CanvasSize = UDim2.new(),
+				BorderSizePixel = 0,
+				ZIndex = 41,
+				Parent = panel,
+			}
+		)
 		UI.new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
 		for i, row in ROWS do
 			local b = UI.button({ Text = row.label, Color = row.color or C.Sea, Size = UDim2.new(1, -8, 0, 40), LayoutOrder = i, ZIndex = 42, Parent = scroll }, function()

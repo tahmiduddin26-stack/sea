@@ -143,6 +143,14 @@ local function questTarget(kind: string, stage: number, bestDepth: number): numb
 		return if bestDepth >= Config.STAGE_LENGTH * 3 then 2 else 1
 	elseif kind == "cove" or kind == "dig" then
 		return 2
+	elseif kind == "catch" then
+		return 10 + 2 * stage
+	elseif kind == "catchRare" then
+		return 3 + stage // 3
+	elseif kind == "catchFar" then
+		return 5 + stage // 3
+	elseif kind == "catchGold" then
+		return 1
 	end
 	return 1 -- lighthouse or Cave Rush
 end
@@ -159,7 +167,7 @@ function MissionService.ensureQuests(player: Player)
 	end
 	local stage = stageOf(data)
 	local pool = {}
-	for _, k in Config.QUESTS.order do
+	for _, k in (if Config.REDO.world then Config.QUESTS.liveOrder else Config.QUESTS.order) do
 		local ok = true
 		if k == "boss" and data.bestDepth < Config.STAGE_LENGTH then
 			ok = false

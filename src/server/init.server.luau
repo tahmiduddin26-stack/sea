@@ -28,12 +28,17 @@ require(script.LeaderboardService).init()
 ShopService.init()
 MonetizationService.init()
 require(script.AdminService).init()
-require(script.MissionService).init()
-require(script.CrateService).init()
-require(script.MiniGameService).init()
-require(script.CaveDiveService).init()
-require(script.TreasureService).init()
-require(script.LighthouseService).init()
+-- The redo's island drops the missions, crates, minigames, Cave Rush, digging and the lighthouse
+-- (docs/REDO_PLAN.md); their services only start in the old world.
+require(script.MissionService).init() -- (the daily quests: the QUESTS vendor in the redo)
+require(script.LaneService).init() -- the redo's net cannon lane (only in the redo world)
+if not Config.REDO.world then
+	require(script.CrateService).init()
+	require(script.MiniGameService).init()
+	require(script.CaveDiveService).init()
+	require(script.TreasureService).init()
+	require(script.LighthouseService).init()
+end
 require(script.DripService).init()
 
 local function spawnPlayer(player: Player)

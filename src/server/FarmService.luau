@@ -46,7 +46,9 @@ function FarmService.tutorial(player: Player, from: number)
 	Remotes.event("Tutorial"):FireClient(player, data.tutorial)
 	-- tutorial finished: the rest of the ship's nests appear
 	if data.tutorial == Config.TUTORIAL_DONE then
-		if _G.Earnaldo then _G.Earnaldo.milestone(player, "tutorial done") end
+		if _G.Earnaldo then
+			_G.Earnaldo.milestone(player, "tutorial done")
+		end
 		FarmService.syncAll(player)
 	end
 end
@@ -221,11 +223,12 @@ function FarmService.syncNest(player: Player, i: number)
 	end
 	-- (a nest on a part of the ship you don't have yet is hidden too: there is nothing to buy there)
 	-- (a nest your ship has unlocked is always shown, for sale if you don't own it yet)
-	local hidden = not FarmService.ownsNest(data, i) and slot.stage > (data.shipStage or 1)
+	local hidden = not Config.REDO.world and not FarmService.ownsNest(data, i) and slot.stage > (data.shipStage or 1)
 	for _, p in { pad, table.unpack(pad:GetChildren()) } do
 		if p:IsA("BasePart") then
-			p.Transparency = if hidden then 1 else 0
-			p.CanCollide = not hidden
+			-- ("Ghost" = the invisible spot of a pen nest: only its lily pad shows)
+			p.Transparency = if hidden or p:GetAttribute("Ghost") then 1 else 0
+			p.CanCollide = not hidden and not p:GetAttribute("Ghost")
 		end
 	end
 	if hidden then
@@ -234,7 +237,7 @@ function FarmService.syncNest(player: Player, i: number)
 		return
 	end
 	if not FarmService.ownsNest(data, i) then
-		if slot.floor >= 2 and data.floor < slot.floor then
+		if not Config.REDO.world and slot.floor >= 2 and data.floor < slot.floor then
 			pad:SetAttribute("State", "locked2")
 			prompt:SetAttribute("Live", false)
 		else
@@ -402,7 +405,7 @@ local function updateSign(player: Player?, ship: WorldBuilder.Ship)
 	ship.sign.Enabled = player ~= nil
 	if player then
 		local data = DataService.get(player)
-		text.Text = player.DisplayName .. "'s Ship"
+		text.Text = player.DisplayName .. (if Config.REDO.world then "'s Pen" else "'s Ship")
 		best.Text = "Best Depth: " .. (if data then data.bestDepth else 0) .. (if data and (data.rebirths or 0) > 0 then "  ★" .. data.rebirths else "")
 	else
 		text.Text = ""
@@ -425,16 +428,16 @@ local function clearShip(ship: WorldBuilder.Ship)
 		(pad:FindFirstChild("NestPrompt") :: ProximityPrompt):SetAttribute("Live", false)
 		for _, p in { pad, table.unpack(pad:GetChildren()) } do
 			if p:IsA("BasePart") then
-				p.Transparency = 0
-				p.CanCollide = true
+				p.Transparency = if p:GetAttribute("Ghost") then 1 else 0
+				p.CanCollide = not p:GetAttribute("Ghost")
 			end
 		end
 	end
 	for _, ped in ship.pedestals do
 		ped:SetAttribute("Owner", nil)
 		ped:SetAttribute("Sp", nil)
-		ped:SetAttribute("Active", nil)
-		;(ped:FindFirstChild("BuyPrompt") :: ProximityPrompt):SetAttribute("Live", false)
+		ped:SetAttribute("Active", nil);
+		(ped:FindFirstChild("BuyPrompt") :: ProximityPrompt):SetAttribute("Live", false)
 	end
 	ship.model:SetAttribute("Owner", nil)
 	WorldBuilder.applyShipTier(ship, 0)
@@ -563,7 +566,8 @@ function FarmService.rollEgg(player: Player, forceEl: string?, hybrid: boolean?,
 			sp = Config.HYBRID_UP[sp] -- 1 in 3 at neutral steering luck
 		end
 		local stars = Stats.stars(sp)
-		local lvl = math.min(Stats.levelCap(data.bestDepth), pickWeighted({ 1, 2, 3 }, Config.EGG_LEVEL_WEIGHTS) + math.max(0, Stats.stageOf(math.max(1, data.bestDepth)) - 1) * Config.EGG_LEVEL_PER_STAGE)
+		local lvl =
+			math.min(Stats.levelCap(data.bestDepth), pickWeighted({ 1, 2, 3 }, Config.EGG_LEVEL_WEIGHTS) + math.max(0, Stats.stageOf(math.max(1, data.bestDepth)) - 1) * Config.EGG_LEVEL_PER_STAGE)
 		local v = FarmService.rollVariant(player, diveLuck)
 		local price = Stats.eggPrice(sp, lvl, stars, rng:NextNumber()) * (if v == "Rainbow" then 6 elseif v == "Golden" then 2.5 else 1)
 		return { sp = sp, lvl = lvl, stars = stars, v = v, price = math.floor(price) }
@@ -1004,7 +1008,9 @@ local function buyEgg(player: Player, i: number)
 	data.coins -= egg.price
 	s.pedestalEggs[i] = nil
 	Analytics.event(player, "BuyEgg", egg.price, { stars = egg.stars, variant = egg.v or "Normal" })
-	if _G.Earnaldo then _G.Earnaldo.milestone(player, "first egg bought") end
+	if _G.Earnaldo then
+		_G.Earnaldo.milestone(player, "first egg bought")
+	end
 	setCarrying(player, { sp = egg.sp, lvl = egg.lvl, stars = egg.stars, v = egg.v, perk = egg.perk, paid = egg.price })
 	FarmService.syncPedestals(player)
 	FarmService.tutorial(player, 2)
@@ -1150,6 +1156,39 @@ function FarmService.devMonster(player: Player, sp: string, lvl: number, stars: 
 	end
 end
 
+-- The redo: how many of your nests are empty (a net catch needs one)
+function FarmService.freeNests(player: Player): number
+	local data = DataService.get(player)
+	if not data then
+		return 0
+	end
+	local n = 0
+	for i = 1, #Config.NEST_SLOTS do
+		if FarmService.ownsNest(data, i) and not data.nests[tostring(i)] then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- The redo: a monster netted from the lane goes straight into the first free nest (no egg, no timer).
+-- Returns the nest index, or nil when every nest is full.
+function FarmService.catchMonster(player: Player, item: { sp: string, lvl: number, stars: number, v: string? }): number?
+	local data = DataService.get(player)
+	for i = 1, #Config.NEST_SLOTS do
+		if FarmService.ownsNest(data, i) and not data.nests[tostring(i)] then
+			local uid = newMonster(player, item)
+			data.nests[tostring(i)] = { kind = "mon", uid = uid }
+			data.totalHatches += 1
+			FarmService.syncNest(player, i)
+			DataService.changed(player)
+			FarmService.announceMonster(player, item, "netted")
+			return i
+		end
+	end
+	return nil
+end
+
 -- Hatch Now (Robux, timed): while it runs every egg and fuse finishes instantly
 function FarmService.hatchNowActive(player: Player): boolean
 	local data = DataService.get(player)
@@ -1196,7 +1235,8 @@ local function buyNest(player: Player, i: number)
 		return
 	end
 	local slot = Config.NEST_SLOTS[i]
-	if not slot or (slot.floor >= 2 and data.floor < slot.floor) or slot.stage > (data.shipStage or 1) then
+	-- (the redo's water pen has every spot from the start: no decks or floors to unlock)
+	if not slot or (not Config.REDO.world and ((slot.floor >= 2 and data.floor < slot.floor) or slot.stage > (data.shipStage or 1))) then
 		return
 	end
 	local price = Stats.nestPrice(data.nestCount)
@@ -1229,9 +1269,15 @@ end
 function FarmService.sellEgg(player: Player, saleId: any): (boolean, string?)
 	local data = DataService.get(player)
 	local session = DataService.session(player)
-	if typeof(saleId) ~= "string" or not data or not session then return false, "Pick an egg" end
-	if session.inBattle then return false, "Wait for the battle to end" end
-	if FarmService.inTutorial(player) then return false, "Finish the tutorial first" end
+	if typeof(saleId) ~= "string" or not data or not session then
+		return false, "Pick an egg"
+	end
+	if session.inBattle then
+		return false, "Wait for the battle to end"
+	end
+	if FarmService.inTutorial(player) then
+		return false, "Finish the tutorial first"
+	end
 	local egg = session.carrying
 	local syncPedestals = false
 	if egg and egg.saleId == saleId then
@@ -1260,7 +1306,9 @@ function FarmService.sellEgg(player: Player, saleId: any): (boolean, string?)
 			end
 		end
 	end
-	if not egg then return false, "That egg is no longer available" end
+	if not egg then
+		return false, "That egg is no longer available"
+	end
 	local price = Stats.sellPrice(egg.sp, egg.lvl, egg.v, data.bestDepth)
 	data.coins += price
 	if syncPedestals then
@@ -1413,7 +1461,9 @@ function FarmService.fuse(player: Player, uidA: any, uidB: any, extra: { any }?)
 	data.nests[tostring(nb)] = nil
 	data.totalFuses += 1
 	Analytics.event(player, "Fuse", child.lvl, { species = child.sp, stars = Stats.shownStars(child.sp, child.x6) })
-	if _G.Earnaldo then _G.Earnaldo.milestone(player, "fused monsters") end
+	if _G.Earnaldo then
+		_G.Earnaldo.milestone(player, "fused monsters")
+	end
 	MissionService.record(player, "fuse", 1)
 	FarmService.syncNest(player, na)
 	FarmService.syncNest(player, nb)
@@ -1436,7 +1486,11 @@ local function finishFuse(player: Player, i: number)
 	end
 	FarmService.syncNest(player, i)
 	DataService.changed(player)
-	Remotes.event("Reveal"):FireClient(player, "fuse", { sp = nest.child.sp, lvl = nest.child.lvl, stars = nest.child.stars, v = nest.child.v, x6 = nest.child.x6, perk = nest.child.perk, fusion = nest.child.fusion, nest = i })
+	Remotes.event("Reveal"):FireClient(
+		player,
+		"fuse",
+		{ sp = nest.child.sp, lvl = nest.child.lvl, stars = nest.child.stars, v = nest.child.v, x6 = nest.child.x6, perk = nest.child.perk, fusion = nest.child.fusion, nest = i }
+	)
 	FarmService.announceMonster(player, nest.child, "fused")
 	FarmService.tutorial(player, 11)
 end
@@ -1460,7 +1514,10 @@ function FarmService.restLeft(player: Player): number
 end
 
 -- forBattle: leave out monsters that are resting after a defeat
-function FarmService.team(player: Player, forBattle: boolean?): { { uid: string, sp: string, lvl: number, stars: number, nest: number, v: string?, x6: boolean?, perk: string?, power: string?, fusion: { hp: number, dps: number }? } }
+function FarmService.team(
+	player: Player,
+	forBattle: boolean?
+): { { uid: string, sp: string, lvl: number, stars: number, nest: number, v: string?, x6: boolean?, perk: string?, power: string?, fusion: { hp: number, dps: number }? } }
 	local data = DataService.get(player)
 	local out = {}
 	local now = os.time()

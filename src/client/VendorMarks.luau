@@ -154,6 +154,9 @@ function VendorMarks.init()
 	-- nothing floats about while you're out at sea. (The bouncing "!" marks stay: they guide you.)
 	local townGuis: { BillboardGui } = {}
 	task.spawn(function()
+		if Config.REDO.world then
+			return -- (the redo's island has no old hub)
+		end
 		local world = workspace:WaitForChild("World")
 		local hub = world:WaitForChild("Harbour")
 		task.wait(1)

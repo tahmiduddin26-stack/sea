@@ -13,6 +13,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config)
 local Npc = require(ReplicatedStorage.Shared.Npc)
 local ArenaBuilder = require(script.Parent.ArenaBuilder)
+local RedoWorld = require(script.Parent.RedoWorld)
 
 local WorldBuilder = {}
 
@@ -40,6 +41,7 @@ export type Ship = {
 
 WorldBuilder.ships = {} :: { Ship }
 WorldBuilder.leaderboardFace = nil :: BasePart?
+WorldBuilder.catchesFace = nil :: BasePart? -- the redo's TOP CATCHERS board (LeaderboardService)
 WorldBuilder.hubCenter = Vector3.new(0, Config.SEA_LEVEL, 0)
 
 local WOOD = Color3.fromRGB(150, 96, 56)
@@ -103,7 +105,7 @@ end
 ---------------------------------------------------------------------------
 -- Ocean
 ---------------------------------------------------------------------------
-local function buildOcean()
+local function buildOcean(lo: Vector2?, hi: Vector2?)
 	local terrain = workspace.Terrain
 	terrain.WaterColor = Config.WATER.color
 	terrain.WaterTransparency = Config.WATER.transparency
@@ -113,8 +115,14 @@ local function buildOcean()
 	local half = 640
 	local step = 256
 	local top = Config.SEA_LEVEL
-	for x = -half, half - 1, step do
-		for z = -half, half - 1, step do
+	local x0, z0 = -half, -half
+	local x1, z1 = half, half
+	if lo and hi then -- (the redo's lane reaches much further out)
+		x0, z0 = lo.X, math.floor(lo.Y / step) * step
+		x1, z1 = hi.X, hi.Y
+	end
+	for x = x0, x1 - 1, step do
+		for z = z0, z1 - 1, step do
 			terrain:FillBlock(CFrame.new(x + step / 2, top - 14, z + step / 2), Vector3.new(step, 28, step), Enum.Material.Water)
 			terrain:FillBlock(CFrame.new(x + step / 2, top - 32, z + step / 2), Vector3.new(step, 8, step), Enum.Material.Sand)
 		end
@@ -189,8 +197,7 @@ local ROD_STYLES: { [string]: any } = {
 			for _, z in { 0.6, 1.3, 2.0 } do
 				band("RodHandle", 0.96, z, 0.12, CYAN, NEON)
 			end
-			trim("RodHandle", Vector3.new(0.75, 0.75, 0.75), Vector3.new(0, 0, 2.85), VIOLET, GLASS, { Transparency = 0.15 },
-				CFrame.Angles(math.rad(45), 0, math.rad(45)))
+			trim("RodHandle", Vector3.new(0.75, 0.75, 0.75), Vector3.new(0, 0, 2.85), VIOLET, GLASS, { Transparency = 0.15 }, CFrame.Angles(math.rad(45), 0, math.rad(45)))
 			band("RodHandle", 1.05, -2.35, 0.35, GUN, METAL)
 			for _, x in { -1, 1 } do
 				trim("RodHandle", Vector3.new(0.06, 0.55, 1.3), Vector3.new(x * 0.5, 0.15, -1.6), VIOLET, METAL, nil, CFrame.Angles(0, 0, math.rad(x * 25)))
@@ -225,8 +232,15 @@ local ROD_STYLES: { [string]: any } = {
 			end
 			for k = 0, 3 do
 				local a = k * math.pi / 2 + math.pi / 4
-				trim("RodHandle", Vector3.new(0.12, 0.55, 0.12), Vector3.new(math.cos(a) * 0.55, math.sin(a) * 0.55, -2.2), BONE, nil, nil,
-					CFrame.Angles(0, 0, a - math.pi / 2) * CFrame.Angles(math.rad(-30), 0, 0))
+				trim(
+					"RodHandle",
+					Vector3.new(0.12, 0.55, 0.12),
+					Vector3.new(math.cos(a) * 0.55, math.sin(a) * 0.55, -2.2),
+					BONE,
+					nil,
+					nil,
+					CFrame.Angles(0, 0, a - math.pi / 2) * CFrame.Angles(math.rad(-30), 0, 0)
+				)
 			end
 			trim("RodHandle", Vector3.new(1.1, 1.1, 1.1), Vector3.new(0, 0, 2.7), Color3.fromRGB(26, 18, 36), nil, { Shape = BALL })
 			trim("RodHandle", Vector3.new(0.45, 0.45, 0.08), Vector3.new(0, 0, 3.24), PINK, NEON)
@@ -344,7 +358,15 @@ local function buildHub(world: Folder)
 			local fc = cf * CFrame.new(0, 0.4, 0) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.rad(8), 0, 0)
 			for j = 1, 3 do
 				local len = lens[j]
-				box(tree, fc, Vector3.new(widths[j], 0.35, len + 0.15), Vector3.new(0, 0, -len / 2), if (k + j) % 2 == 0 then Color3.fromRGB(70, 175, 70) else Color3.fromRGB(55, 150, 60), nil, { CanCollide = false })
+				box(
+					tree,
+					fc,
+					Vector3.new(widths[j], 0.35, len + 0.15),
+					Vector3.new(0, 0, -len / 2),
+					if (k + j) % 2 == 0 then Color3.fromRGB(70, 175, 70) else Color3.fromRGB(55, 150, 60),
+					nil,
+					{ CanCollide = false }
+				)
 				fc = fc * CFrame.new(0, 0, -len) * CFrame.Angles(math.rad(droop[j]), 0, 0)
 			end
 		end
@@ -607,7 +629,8 @@ local function buildHub(world: Folder)
 		box(m, f, Vector3.new(10.4, 0.9, 1.9), Vector3.new(0, 11, 3.2), Color3.fromRGB(230, 70, 60))
 		box(m, f, Vector3.new(11.6, 0.7, 2.2), Vector3.new(0, 12.1, 3.2), Color3.fromRGB(230, 70, 60))
 		-- a faceted crystal that glows softly (not a floodlight)
-		local crystal = box(m, f * CFrame.Angles(math.rad(35), math.rad(45), 0), Vector3.new(2.6, 2.6, 2.6), Vector3.new(0, 7.2, 0), Color3.fromRGB(235, 150, 45), Enum.Material.Glass, { Transparency = 0.15 })
+		local crystal =
+			box(m, f * CFrame.Angles(math.rad(35), math.rad(45), 0), Vector3.new(2.6, 2.6, 2.6), Vector3.new(0, 7.2, 0), Color3.fromRGB(235, 150, 45), Enum.Material.Glass, { Transparency = 0.15 })
 		crystal.Name = "PowerCrystal"
 		glow(m, crystal, O, 11, 0.55)
 		local att = Instance.new("Attachment")
@@ -657,8 +680,24 @@ local function buildHub(world: Folder)
 			ball(m, pf, Vector3.new(1.4, 1.4, 1.4), Vector3.new(0, 7.6, 7.6), AQUA, Enum.Material.Neon)
 		end
 		-- the Tide Mark star floats over the water (two crossed diamonds)
-		local star = box(m, f * CFrame.Angles(0, math.rad(45), 0), Vector3.new(0.8, 5, 0.8), Vector3.new(0, 7.5, 0), Color3.fromRGB(255, 240, 150), Enum.Material.Neon, { CanCollide = false, Name = "TideStar" })
-		box(m, f * CFrame.Angles(0, math.rad(45), math.rad(90)), Vector3.new(0.8, 5, 0.8), Vector3.new(0, 7.5, 0), Color3.fromRGB(255, 240, 150), Enum.Material.Neon, { CanCollide = false, Name = "TideStarBar" })
+		local star = box(
+			m,
+			f * CFrame.Angles(0, math.rad(45), 0),
+			Vector3.new(0.8, 5, 0.8),
+			Vector3.new(0, 7.5, 0),
+			Color3.fromRGB(255, 240, 150),
+			Enum.Material.Neon,
+			{ CanCollide = false, Name = "TideStar" }
+		)
+		box(
+			m,
+			f * CFrame.Angles(0, math.rad(45), math.rad(90)),
+			Vector3.new(0.8, 5, 0.8),
+			Vector3.new(0, 7.5, 0),
+			Color3.fromRGB(255, 240, 150),
+			Enum.Material.Neon,
+			{ CanCollide = false, Name = "TideStarBar" }
+		)
 		glow(m, star, AQUA, 14, 0.8)
 		vendorTag(m, f, "Tide Whirlpool", "Start over for Tide Marks", AQUA, 15, "RebirthPrompt", "Open")
 	end
@@ -852,17 +891,99 @@ local function buildHub(world: Folder)
 			local m = hub:FindFirstChild(vendor) or hub
 			Npc.build(m, f * CFrame.new(pos) * CFrame.Angles(0, math.pi + math.rad(yawDeg), 0), spec, seed)
 		end
-		stand("TreasureShop", slot(30, 55), Vector3.new(0, 1, -0.5), 0, { name = "Pirate", scale = 1.0, anim = "present", shirt = Color3.fromRGB(190, 55, 55), hat = "tricorn", hatColor = Color3.fromRGB(40, 36, 50), beard = Color3.fromRGB(50, 34, 24), skin = Color3.fromRGB(224, 172, 120) }, 1)
-		stand("EggShopStand", slot(90, 55), Vector3.new(0, 0, 8.6), 0, { name = "Egg Farmer", anim = "present", shirt = Color3.fromRGB(80, 160, 240), hat = "straw", pants = Color3.fromRGB(110, 80, 50) }, 2)
-		stand("EventStand", slot(150, 55), Vector3.new(0, 0, -2.6), 0, { name = "Festival Host", scale = 0.9, anim = "wave", shirt = Color3.fromRGB(255, 140, 40), hat = "party", hatColor = Color3.fromRGB(255, 90, 90) }, 3)
-		stand("CrateStand", slot(210, 55), Vector3.new(0, 3, 2), 0, { name = "Mystic", anim = "hover", shirt = Color3.fromRGB(110, 60, 180), hat = "hood", hatColor = Color3.fromRGB(80, 44, 140), skin = Color3.fromRGB(245, 195, 150) }, 4)
-		stand("BundleStand", slot(270, 55), Vector3.new(0, 0, 6.2), 0, { name = "Gift Wrapper", anim = "present", shirt = Color3.fromRGB(60, 200, 120), hat = "cap", hatColor = Color3.fromRGB(255, 90, 120), prop = "gift" }, 5)
-		stand("Museum", slot(210, 30), Vector3.new(0, 0.8, 5.4), 0, { name = "Curator", anim = "read", shirt = Color3.fromRGB(70, 150, 255), glasses = true, prop = "book", pants = Color3.fromRGB(50, 56, 90) }, 6)
-		stand("PowerShrine", slot(330, 30), Vector3.new(0, 2, 5.2), 0, { name = "Shrine Keeper", anim = "hover", shirt = Color3.fromRGB(235, 150, 45), hat = "hood", hatColor = Color3.fromRGB(200, 110, 30), skin = Color3.fromRGB(176, 120, 80) }, 7)
+		stand(
+			"TreasureShop",
+			slot(30, 55),
+			Vector3.new(0, 1, -0.5),
+			0,
+			{
+				name = "Pirate",
+				scale = 1.0,
+				anim = "present",
+				shirt = Color3.fromRGB(190, 55, 55),
+				hat = "tricorn",
+				hatColor = Color3.fromRGB(40, 36, 50),
+				beard = Color3.fromRGB(50, 34, 24),
+				skin = Color3.fromRGB(224, 172, 120),
+			},
+			1
+		)
+		stand(
+			"EggShopStand",
+			slot(90, 55),
+			Vector3.new(0, 0, 8.6),
+			0,
+			{ name = "Egg Farmer", anim = "present", shirt = Color3.fromRGB(80, 160, 240), hat = "straw", pants = Color3.fromRGB(110, 80, 50) },
+			2
+		)
+		stand(
+			"EventStand",
+			slot(150, 55),
+			Vector3.new(0, 0, -2.6),
+			0,
+			{ name = "Festival Host", scale = 0.9, anim = "wave", shirt = Color3.fromRGB(255, 140, 40), hat = "party", hatColor = Color3.fromRGB(255, 90, 90) },
+			3
+		)
+		stand(
+			"CrateStand",
+			slot(210, 55),
+			Vector3.new(0, 3, 2),
+			0,
+			{ name = "Mystic", anim = "hover", shirt = Color3.fromRGB(110, 60, 180), hat = "hood", hatColor = Color3.fromRGB(80, 44, 140), skin = Color3.fromRGB(245, 195, 150) },
+			4
+		)
+		stand(
+			"BundleStand",
+			slot(270, 55),
+			Vector3.new(0, 0, 6.2),
+			0,
+			{ name = "Gift Wrapper", anim = "present", shirt = Color3.fromRGB(60, 200, 120), hat = "cap", hatColor = Color3.fromRGB(255, 90, 120), prop = "gift" },
+			5
+		)
+		stand(
+			"Museum",
+			slot(210, 30),
+			Vector3.new(0, 0.8, 5.4),
+			0,
+			{ name = "Curator", anim = "read", shirt = Color3.fromRGB(70, 150, 255), glasses = true, prop = "book", pants = Color3.fromRGB(50, 56, 90) },
+			6
+		)
+		stand(
+			"PowerShrine",
+			slot(330, 30),
+			Vector3.new(0, 2, 5.2),
+			0,
+			{ name = "Shrine Keeper", anim = "hover", shirt = Color3.fromRGB(235, 150, 45), hat = "hood", hatColor = Color3.fromRGB(200, 110, 30), skin = Color3.fromRGB(176, 120, 80) },
+			7
+		)
 		-- the Shipwright: behind the counter (z -1.5 keeps the forward-held arms clear of it) on the
 		-- pier deck (top y = 1); the roof is 11 up so the cap fits under it
-		stand("Dockyard", slot(150, 30), Vector3.new(0, 1, -1.5) * DOCK_SCALE, 0, { name = "Shipwright", scale = DOCK_SCALE, anim = "present", shirt = Color3.fromRGB(70, 150, 255), pants = Color3.fromRGB(40, 56, 100), hat = "cap", hatColor = Color3.fromRGB(35, 70, 130), beard = Color3.fromRGB(120, 78, 44), skin = Color3.fromRGB(224, 172, 120) }, 10)
-		stand("Spellbook", slot(90, 30), Vector3.new(-6.2, 0, 3.4), -25, { name = "Wizard", anim = "read", shirt = Color3.fromRGB(110, 50, 170), hat = "wizard", hatColor = Color3.fromRGB(90, 44, 150), beard = Color3.fromRGB(240, 240, 245), prop = "scroll" }, 8)
+		stand(
+			"Dockyard",
+			slot(150, 30),
+			Vector3.new(0, 1, -1.5) * DOCK_SCALE,
+			0,
+			{
+				name = "Shipwright",
+				scale = DOCK_SCALE,
+				anim = "present",
+				shirt = Color3.fromRGB(70, 150, 255),
+				pants = Color3.fromRGB(40, 56, 100),
+				hat = "cap",
+				hatColor = Color3.fromRGB(35, 70, 130),
+				beard = Color3.fromRGB(120, 78, 44),
+				skin = Color3.fromRGB(224, 172, 120),
+			},
+			10
+		)
+		stand(
+			"Spellbook",
+			slot(90, 30),
+			Vector3.new(-6.2, 0, 3.4),
+			-25,
+			{ name = "Wizard", anim = "read", shirt = Color3.fromRGB(110, 50, 170), hat = "wizard", hatColor = Color3.fromRGB(90, 44, 150), beard = Color3.fromRGB(240, 240, 245), prop = "scroll" },
+			8
+		)
 
 		-- the Guide, at the lighthouse door
 		local gm = Instance.new("Model")
@@ -870,7 +991,22 @@ local function buildHub(world: Folder)
 		gm.Parent = hub
 		-- beside the door, not in front of it (the door leads into the Lighthouse Climb)
 		local gf = c * CFrame.new(-5.5, 5, 6)
-		Npc.build(gm, c * CFrame.new(-5.5, 5.6, 8.6) * CFrame.Angles(0, math.pi + math.rad(-20), 0), { name = "Captain Coral", anim = "wave", shirt = Color3.fromRGB(40, 80, 170), pants = Color3.fromRGB(240, 240, 245), hat = "captain", hatColor = Color3.fromRGB(245, 245, 250), beard = Color3.fromRGB(235, 235, 240), scale = 1.3, skin = Color3.fromRGB(224, 172, 120) }, 9)
+		Npc.build(
+			gm,
+			c * CFrame.new(-5.5, 5.6, 8.6) * CFrame.Angles(0, math.pi + math.rad(-20), 0),
+			{
+				name = "Captain Coral",
+				anim = "wave",
+				shirt = Color3.fromRGB(40, 80, 170),
+				pants = Color3.fromRGB(240, 240, 245),
+				hat = "captain",
+				hatColor = Color3.fromRGB(245, 245, 250),
+				beard = Color3.fromRGB(235, 235, 240),
+				scale = 1.3,
+				skin = Color3.fromRGB(224, 172, 120),
+			},
+			9
+		)
 		-- the name used to sink into the lighthouse behind him and hide behind his big sleeve: hang it
 		-- higher and draw it on top of everything
 		local guideTag = vendorTag(gm, gf, "Captain Coral", "Ask me how to play!", Color3.fromRGB(255, 220, 90), 14, "GuidePrompt", "Talk")
@@ -888,7 +1024,14 @@ local function buildHub(world: Folder)
 				box(m, f, Vector3.new(0.9, 2.6, 0.9), Vector3.new(x, 1.8, -0.4), WOOD_DARK)
 			end
 			-- Rescue eggs on display at the Crab Cove host's table.
-			local cols = { Color3.fromRGB(255, 120, 140), Color3.fromRGB(255, 205, 60), Color3.fromRGB(90, 200, 255), Color3.fromRGB(120, 220, 140), Color3.fromRGB(190, 130, 255), Color3.fromRGB(255, 160, 80) }
+			local cols = {
+				Color3.fromRGB(255, 120, 140),
+				Color3.fromRGB(255, 205, 60),
+				Color3.fromRGB(90, 200, 255),
+				Color3.fromRGB(120, 220, 140),
+				Color3.fromRGB(190, 130, 255),
+				Color3.fromRGB(255, 160, 80),
+			}
 			for i = 1, 3 do
 				local egg = box(m, f, Vector3.new(1.7, 2.3, 1.7), Vector3.new((i - 2) * 2.5, 4.6, 1.5), cols[i])
 				egg.Shape = Enum.PartType.Ball
@@ -901,10 +1044,16 @@ local function buildHub(world: Folder)
 				box(m, f, Vector3.new(2, 0.5, 9.5), Vector3.new(-6 + i * 2, 10.6, -1), if i % 2 == 0 then CORAL else Color3.fromRGB(255, 245, 240))
 			end
 			vendorTag(m, f, "Crab Cove", "Return 5 eggs · Hatch 1.5× for 10 min", CORAL, 14, "CardsPrompt", "Play")
-			stand("CardsStand", f, Vector3.new(0, 1, -2.2), 0, { name = "Cove Keeper", anim = "present", shirt = CORAL, pants = Color3.fromRGB(70, 60, 110), hat = "cap", hatColor = Color3.fromRGB(255, 245, 240) }, 11)
+			stand(
+				"CardsStand",
+				f,
+				Vector3.new(0, 1, -2.2),
+				0,
+				{ name = "Cove Keeper", anim = "present", shirt = CORAL, pants = Color3.fromRGB(70, 60, 110), hat = "cap", hatColor = Color3.fromRGB(255, 245, 240) },
+				11
+			)
 		end
 	end
-
 
 	do
 		local f = slot(297, 65)
@@ -927,7 +1076,15 @@ local function buildHub(world: Folder)
 		-- make it impossible to miss: a tall glowing beacon over the cave and a big sign you can read from
 		-- your ship ("WIN A RARE EGG!")
 		do
-			local beam = box(cave, f, Vector3.new(2.2, 60, 2.2), Vector3.new(0, 36, -1), glow, Enum.Material.Neon, { CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.45, Name = "CaveBeacon" })
+			local beam = box(
+				cave,
+				f,
+				Vector3.new(2.2, 60, 2.2),
+				Vector3.new(0, 36, -1),
+				glow,
+				Enum.Material.Neon,
+				{ CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.45, Name = "CaveBeacon" }
+			)
 			local light = Instance.new("PointLight")
 			light.Color, light.Range, light.Brightness = glow, 40, 2
 			light.Parent = beam
@@ -1064,7 +1221,6 @@ local function buildNest(parent: Instance, frame: CFrame, index: number): BasePa
 	return pad
 end
 
-
 local function boardPart(parent: Instance, frame: CFrame, pos: Vector3, name: string): BasePart
 	-- a wooden notice board on two posts; the SurfaceGui is filled in by ShopService.
 	-- The posts stop at the board's bottom edge (3.5 up; 0.1 tucked in, and thinner than the
@@ -1140,8 +1296,16 @@ local function mainDeckRails(side: number): { { size: Vector3, at: Vector3 } }
 	local edge, width = Config.SHIP_WIDTH / 2, Config.NEST_BAY_WIDTH
 	local rails = {}
 	local gaps = table.clone(Config.NEST_BAY_SPANS)
-	table.insert(gaps, if side < 0 then { BOARD_Z1, BOARD_Z2 } else { LAND_Z1, LAND_Z2 })
-	table.sort(gaps, function(a, b) return a[1] < b[1] end)
+	if Config.REDO.world then
+		if side < 0 then
+			table.insert(gaps, Config.REDO.board) -- the ramp up from the dock (RedoWorld.buildShipRamp)
+		end
+	else
+		table.insert(gaps, if side < 0 then { BOARD_Z1, BOARD_Z2 } else { LAND_Z1, LAND_Z2 })
+	end
+	table.sort(gaps, function(a, b)
+		return a[1] < b[1]
+	end)
 	local function along(x: number, z0: number, z1: number)
 		if z1 > z0 then
 			table.insert(rails, { size = Vector3.new(1, 3, z1 - z0), at = Vector3.new(side * x, 0, (z0 + z1) / 2) })
@@ -1232,7 +1396,15 @@ local function buildBoardingRamp(model: Model, cf: CFrame, index: number, sx: nu
 	ramp.Parent = model
 	for i = 0, 9 do
 		local h = rise / 10 * (i + 1)
-		box(model, cf, Vector3.new(rw, h, run / 10), Vector3.new(cx, y0 + h / 2, BOARD_Z0 + (i + 0.5) * run / 10), if i % 2 == 0 then WOOD_LIGHT else Color3.fromRGB(186, 130, 80), nil, { CanCollide = false })
+		box(
+			model,
+			cf,
+			Vector3.new(rw, h, run / 10),
+			Vector3.new(cx, y0 + h / 2, BOARD_Z0 + (i + 0.5) * run / 10),
+			if i % 2 == 0 then WOOD_LIGHT else Color3.fromRGB(186, 130, 80),
+			nil,
+			{ CanCollide = false }
+		)
 	end
 	-- landing slab, flush with the deck planks, spanning the gap in the rail
 	box(model, cf, Vector3.new(8, 0.8, BOARD_Z2 - BOARD_Z1), Vector3.new(sx * (W / 2 + 3), top - 0.4, (BOARD_Z1 + BOARD_Z2) / 2), WOOD_LIGHT)
@@ -1294,7 +1466,15 @@ local function buildLookout(parent: Instance, shipCf: CFrame, arenaCf: CFrame)
 	ramp.Parent = parent
 	for i = 0, 9 do
 		local h = LOOK_RISE / 10 * (i + 1)
-		box(parent, cf, Vector3.new(run / 10, h, pw), Vector3.new(LOOK_RAMP0 + (i + 0.5) * run / 10, top + h / 2 - 0.4, zc), if i % 2 == 0 then WOOD_LIGHT else Color3.fromRGB(186, 130, 80), Enum.Material.WoodPlanks, { CanCollide = false })
+		box(
+			parent,
+			cf,
+			Vector3.new(run / 10, h, pw),
+			Vector3.new(LOOK_RAMP0 + (i + 0.5) * run / 10, top + h / 2 - 0.4, zc),
+			if i % 2 == 0 then WOOD_LIGHT else Color3.fromRGB(186, 130, 80),
+			Enum.Material.WoodPlanks,
+			{ CanCollide = false }
+		)
 	end
 	-- the platform
 	local px = (LOOK_RAMP1 + LOOK_X1) / 2
@@ -1386,11 +1566,16 @@ local function buildLookout(parent: Instance, shipCf: CFrame, arenaCf: CFrame)
 		box(parent, cf, w[1], w[2], Color3.new(1, 1, 1), nil, { Transparency = 1, CanQuery = false, Name = "LookoutWall" })
 	end
 	-- stilts down into the sea
-	for _, p in {
-		Vector3.new(LOOK_RAMP0, 0, zc - pw / 2 + 0.4), Vector3.new(LOOK_RAMP0, 0, zc + pw / 2 - 0.4),
-		Vector3.new(LOOK_RAMP1, 0, zc - platW / 2 + 0.6), Vector3.new(LOOK_RAMP1, 0, zc + platW / 2 - 0.6),
-		Vector3.new(LOOK_X1 - 0.6, 0, zc - platW / 2 + 0.6), Vector3.new(LOOK_X1 - 0.6, 0, zc + platW / 2 - 0.6),
-	} do
+	for _, p in
+		{
+			Vector3.new(LOOK_RAMP0, 0, zc - pw / 2 + 0.4),
+			Vector3.new(LOOK_RAMP0, 0, zc + pw / 2 - 0.4),
+			Vector3.new(LOOK_RAMP1, 0, zc - platW / 2 + 0.6),
+			Vector3.new(LOOK_RAMP1, 0, zc + platW / 2 - 0.6),
+			Vector3.new(LOOK_X1 - 0.6, 0, zc - platW / 2 + 0.6),
+			Vector3.new(LOOK_X1 - 0.6, 0, zc + platW / 2 - 0.6),
+		}
+	do
 		local yTop = if p.X > LOOK_RAMP0 + 1 then high - 0.8 else top - 0.8
 		box(parent, cf, Vector3.new(1.1, yTop + 6, 1.1), Vector3.new(p.X, (yTop - 6) / 2, p.Z), WOOD_DARK, Enum.Material.Wood)
 	end
@@ -1410,9 +1595,12 @@ local function buildLookout(parent: Instance, shipCf: CFrame, arenaCf: CFrame)
 end
 
 local function buildShip(world: Folder, index: number): Ship
-	local angle =(index - 1) / Config.SHIP_COUNT * math.pi * 2
+	local angle = (index - 1) / Config.SHIP_COUNT * math.pi * 2
 	local center = Vector3.new(math.sin(angle) * Config.SHIP_RING_RADIUS, Config.SEA_LEVEL, math.cos(angle) * Config.SHIP_RING_RADIUS)
 	local cf = CFrame.lookAt(center, Vector3.new(0, Config.SEA_LEVEL, 0))
+	if Config.REDO.world then
+		cf = Config.redoShipCf(index) -- side by side at the dock, bows out to the lane
+	end
 	local model: any = Instance.new("Model")
 	model.Name = "Ship" .. index
 	model.Parent = world
@@ -1476,7 +1664,15 @@ local function buildShip(world: Folder, index: number): Ship
 		for t = -len / 2 + 0.9, len / 2 - 0.6, 1.9 do
 			local w = rnd:NextNumber(3.6, 4.8)
 			local tilt = CFrame.Angles(0, math.rad(rnd:NextNumber(-7, 7)), math.rad(rnd:NextNumber(-3, 3)))
-			box(cap1, bf * CFrame.new(rnd:NextNumber(-0.4, 0.4), 0.15, t) * tilt, Vector3.new(w, 0.35, 1.4), Vector3.zero, PLANK:Lerp(Color3.fromRGB(110, 90, 70), rnd:NextNumber()), Enum.Material.Wood, { CanCollide = false })
+			box(
+				cap1,
+				bf * CFrame.new(rnd:NextNumber(-0.4, 0.4), 0.15, t) * tilt,
+				Vector3.new(w, 0.35, 1.4),
+				Vector3.zero,
+				PLANK:Lerp(Color3.fromRGB(110, 90, 70), rnd:NextNumber()),
+				Enum.Material.Wood,
+				{ CanCollide = false }
+			)
 		end
 		for t = -len / 2 + 1, len / 2, len / 4 do
 			box(cap1, bf, Vector3.new(0.45, 3.2, 0.45), Vector3.new(-2.6, 1.4, t), Color3.fromRGB(95, 72, 50), Enum.Material.Wood, { CanCollide = false })
@@ -1494,7 +1690,15 @@ local function buildShip(world: Folder, index: number): Ship
 	-- the stripe sticks out 0.15 past both hull ends so its end faces are never coplanar with the
 	-- hull's (that was the yellow flicker)
 	for _, seg in { { -BOW, ZB }, { ZB, Z1 }, { Z1, Z2 }, { Z2, sternZ } } do
-		box(sectionAtZ((seg[1] + seg[2]) / 2), cf, Vector3.new(W + 0.4, 1.4, seg[2] - seg[1] + 0.3), Vector3.new(0, deck - 3, (seg[1] + seg[2]) / 2), Color3.fromRGB(245, 205, 70), nil, { Name = "HullStripe" })
+		box(
+			sectionAtZ((seg[1] + seg[2]) / 2),
+			cf,
+			Vector3.new(W + 0.4, 1.4, seg[2] - seg[1] + 0.3),
+			Vector3.new(0, deck - 3, (seg[1] + seg[2]) / 2),
+			Color3.fromRGB(245, 205, 70),
+			nil,
+			{ Name = "HullStripe" }
+		)
 	end
 	for z = -48, 76, 8 do
 		for _, sx in { -1, 1 } do
@@ -1545,7 +1749,15 @@ local function buildShip(world: Folder, index: number): Ship
 	-- A clean glass panel (not ForceField: its shimmer flickered). It sits in FRONT of the rail posts
 	-- (they are at z qz0 - 14) and its feet are a hair above the deck, so nothing pokes through it or
 	-- shares a plane with it; it is 12 wide, filling the gap between the stair side walls.
-	local barrier = box(model, cf, Vector3.new(12, 11.9, 0.6), Vector3.new(0, deck + 0.05 + 11.9 / 2, qz0 - 15.2), Color3.fromRGB(150, 215, 255), Enum.Material.Glass, { Transparency = 0.5, Name = "Floor2Barrier" })
+	local barrier = box(
+		model,
+		cf,
+		Vector3.new(12, 11.9, 0.6),
+		Vector3.new(0, deck + 0.05 + 11.9 / 2, qz0 - 15.2),
+		Color3.fromRGB(150, 215, 255),
+		Enum.Material.Glass,
+		{ Transparency = 0.5, Name = "Floor2Barrier" }
+	)
 	-- the main mast stands right in front of this gate, so the sign draws over it (AlwaysOnTop;
 	-- it still only shows within the label's MaxDistance)
 	label(barrier, "FLOOR LOCKED", UDim2.fromOffset(190, 40), Vector3.new(0, 7.5, 0), Color3.fromRGB(255, 220, 80)).AlwaysOnTop = true
@@ -1621,7 +1833,15 @@ local function buildShip(world: Folder, index: number): Ship
 	end
 	-- the same clean glass gate (see Floor2Barrier): in front of the rail posts (z p3z0 - 14), 5 wide
 	-- between the stair side walls (x 26..31), feet a hair above the quarterdeck
-	local barrier3 = box(model, cf, Vector3.new(5, 11.9, 0.6), Vector3.new(28.5, up + 0.05 + 11.9 / 2, p3z0 - 15.2), Color3.fromRGB(150, 215, 255), Enum.Material.Glass, { Transparency = 0.5, Name = "Floor3Barrier" })
+	local barrier3 = box(
+		model,
+		cf,
+		Vector3.new(5, 11.9, 0.6),
+		Vector3.new(28.5, up + 0.05 + 11.9 / 2, p3z0 - 15.2),
+		Color3.fromRGB(150, 215, 255),
+		Enum.Material.Glass,
+		{ Transparency = 0.5, Name = "Floor3Barrier" }
+	)
 	label(barrier3, "FLOOR 3 LOCKED", UDim2.fromOffset(210, 40), Vector3.new(0, 7.5, 0), Color3.fromRGB(255, 220, 80)).AlwaysOnTop = true
 	-- the same permanent invisible side walls for the Floor 3 stairs (x 26..31 on the quarterdeck;
 	-- the outer one fills the gap up to the quarterdeck rail). They start at the gate and run up to
@@ -1683,87 +1903,116 @@ local function buildShip(world: Folder, index: number): Ship
 	-- fishing station at the port rail: a rod on a stand that casts out to sea for eggs.
 	-- The client animates the Rod model's parts (see BattleView "haul").
 	-- built twice: the Egg Rod (port) and the Deep Rod (starboard, Config.DEEP_ROD)
-	local function rodStation(wp: Vector3, yaw: number, rodName: string, hitName: string, promptName: string, objectText: string, signText: string, ringColor: Color3, rodColor: Color3, floorY: number?, style: string)
-	local winchFrame = cf * CFrame.new(wp.X, (floorY or deck) + 0.4, wp.Z)
-	local S = Config.ROD_SCALE
-	local rodFrame = winchFrame * CFrame.new(0, 4.2 * S, 0) * CFrame.Angles(0, math.rad(yaw), 0) -- rod points -Z = out over the rail
-	-- a round fishing platform with a glowing gold ring so the station stands out on deck
-	local plat = box(model, winchFrame, Vector3.new(1.2, 12, 12), Vector3.new(0, 0.6, 0), WOOD_DARK)
-	plat.Shape = Enum.PartType.Cylinder
-	plat.CFrame = winchFrame * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90))
-	for k = 0, 15 do
-		local a = k / 16 * math.pi * 2
-		box(model, winchFrame * CFrame.Angles(0, a, 0), Vector3.new(2.2, 0.25, 0.5), Vector3.new(0, 1.3, 6.2), ringColor, Enum.Material.Neon, { CanCollide = false })
-	end
-	box(model, winchFrame, Vector3.new(1.4 * S, 4.2 * S - 1.2, 1.4 * S), Vector3.new(0, 1.2 + (4.2 * S - 1.2) / 2, 0), WOOD)
-	local rod = Instance.new("Model")
-	rod.Name = rodName
-	rod.Parent = model
-	rod:SetAttribute("RodCf", rodFrame)
-	-- rest pose = frame 0 of the Blender rod animation (shared/RodAnim)
-	local RodAnim = require(ReplicatedStorage.Shared.RodAnim)
-	local function rest(name: string): CFrame
-		local a = RodAnim.Tracks[name]
-		return rodFrame * CFrame.new(a[1] * S, a[2] * S, a[3] * S, a[4], a[5], a[6], a[7])
-	end
-	local function rodPart(name: string, size: Vector3, color: Color3, mat: Enum.Material?): BasePart
-		return part({ Name = name, Size = size * S, CFrame = rest(name), Color = color, Material = mat or Enum.Material.SmoothPlastic, CanCollide = false, Parent = rod })
-	end
-	local st = ROD_STYLES[style]
-	rodPart("RodHandle", Vector3.new(0.9, 0.9, 5), st.handle, st.handleMat)
-	rodPart("RodS1", Vector3.new(0.55, 0.55, 7.6), st.blank, st.blankMat)
-	rodPart("RodS2", Vector3.new(0.5, 0.5, 7.5), st.blank, st.blankMat)
-	rodPart("RodS3", Vector3.new(0.35, 0.35, 7.6), rodColor, st.tipMat)
-	local reel = rodPart("RodReel", Vector3.new(1.6, 1.6, 1.6), st.reel or ringColor, st.reelMat)
-	reel.Shape = Enum.PartType.Ball
-	if st.reelTransparency then
-		reel.Transparency = st.reelTransparency
-	end
-	-- trim: extra parts that ride on one section (the client re-poses them during the cast from
-	-- their Follow + Offset attributes; Spin = the crank, which turns about the reel's axle)
-	local function trim(seg: string, size: Vector3, pos: Vector3, color: Color3, mat: Enum.Material?, extra: { [string]: any }?, rot: CFrame?): BasePart
-		local off = CFrame.new(pos * S) * (rot or CFrame.identity)
-		local props: { [string]: any } = { Name = seg .. "Trim", Size = size * S, CFrame = rest(seg) * off, Color = color, Material = mat or Enum.Material.SmoothPlastic, CanCollide = false, CanQuery = false, CastShadow = false, Parent = rod }
-		if extra then
-			for k, v in extra do
-				props[k] = v
-			end
+	local function rodStation(
+		wp: Vector3,
+		yaw: number,
+		rodName: string,
+		hitName: string,
+		promptName: string,
+		objectText: string,
+		signText: string,
+		ringColor: Color3,
+		rodColor: Color3,
+		floorY: number?,
+		style: string
+	)
+		local winchFrame = cf * CFrame.new(wp.X, (floorY or deck) + 0.4, wp.Z)
+		local S = Config.ROD_SCALE
+		local rodFrame = winchFrame * CFrame.new(0, 4.2 * S, 0) * CFrame.Angles(0, math.rad(yaw), 0) -- rod points -Z = out over the rail
+		-- a round fishing platform with a glowing gold ring so the station stands out on deck
+		local plat = box(model, winchFrame, Vector3.new(1.2, 12, 12), Vector3.new(0, 0.6, 0), WOOD_DARK)
+		plat.Shape = Enum.PartType.Cylinder
+		plat.CFrame = winchFrame * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, 0, math.rad(90))
+		for k = 0, 15 do
+			local a = k / 16 * math.pi * 2
+			box(model, winchFrame * CFrame.Angles(0, a, 0), Vector3.new(2.2, 0.25, 0.5), Vector3.new(0, 1.3, 6.2), ringColor, Enum.Material.Neon, { CanCollide = false })
 		end
-		local p = part(props)
-		p:SetAttribute("Follow", seg)
-		p:SetAttribute("Offset", off)
-		return p
+		box(model, winchFrame, Vector3.new(1.4 * S, 4.2 * S - 1.2, 1.4 * S), Vector3.new(0, 1.2 + (4.2 * S - 1.2) / 2, 0), WOOD)
+		local rod = Instance.new("Model")
+		rod.Name = rodName
+		rod.Parent = model
+		rod:SetAttribute("RodCf", rodFrame)
+		-- rest pose = frame 0 of the Blender rod animation (shared/RodAnim)
+		local RodAnim = require(ReplicatedStorage.Shared.RodAnim)
+		local function rest(name: string): CFrame
+			local a = RodAnim.Tracks[name]
+			return rodFrame * CFrame.new(a[1] * S, a[2] * S, a[3] * S, a[4], a[5], a[6], a[7])
+		end
+		local function rodPart(name: string, size: Vector3, color: Color3, mat: Enum.Material?): BasePart
+			return part({ Name = name, Size = size * S, CFrame = rest(name), Color = color, Material = mat or Enum.Material.SmoothPlastic, CanCollide = false, Parent = rod })
+		end
+		local st = ROD_STYLES[style]
+		rodPart("RodHandle", Vector3.new(0.9, 0.9, 5), st.handle, st.handleMat)
+		rodPart("RodS1", Vector3.new(0.55, 0.55, 7.6), st.blank, st.blankMat)
+		rodPart("RodS2", Vector3.new(0.5, 0.5, 7.5), st.blank, st.blankMat)
+		rodPart("RodS3", Vector3.new(0.35, 0.35, 7.6), rodColor, st.tipMat)
+		local reel = rodPart("RodReel", Vector3.new(1.6, 1.6, 1.6), st.reel or ringColor, st.reelMat)
+		reel.Shape = Enum.PartType.Ball
+		if st.reelTransparency then
+			reel.Transparency = st.reelTransparency
+		end
+		-- trim: extra parts that ride on one section (the client re-poses them during the cast from
+		-- their Follow + Offset attributes; Spin = the crank, which turns about the reel's axle)
+		local function trim(seg: string, size: Vector3, pos: Vector3, color: Color3, mat: Enum.Material?, extra: { [string]: any }?, rot: CFrame?): BasePart
+			local off = CFrame.new(pos * S) * (rot or CFrame.identity)
+			local props: { [string]: any } = {
+				Name = seg .. "Trim",
+				Size = size * S,
+				CFrame = rest(seg) * off,
+				Color = color,
+				Material = mat or Enum.Material.SmoothPlastic,
+				CanCollide = false,
+				CanQuery = false,
+				CastShadow = false,
+				Parent = rod,
+			}
+			if extra then
+				for k, v in extra do
+					props[k] = v
+				end
+			end
+			local p = part(props)
+			p:SetAttribute("Follow", seg)
+			p:SetAttribute("Offset", off)
+			return p
+		end
+		local ALONG = CFrame.Angles(0, math.rad(90), 0) -- a cylinder's axis (X) turned to run along the rod (Z)
+		-- a ring around a section (z: along the section, -Z is towards the tip)
+		local function band(seg: string, width: number, z: number, len: number, color: Color3, mat: Enum.Material?)
+			return trim(seg, Vector3.new(len, width, width), Vector3.new(0, 0, z), color, mat, { Shape = Enum.PartType.Cylinder }, ALONG)
+		end
+		-- a line guide: a little stand-off under the blank with an eyelet ring
+		local function guide(seg: string, width: number, z: number, color: Color3, mat: Enum.Material?)
+			trim(seg, Vector3.new(0.08, 0.28, 0.08), Vector3.new(0, -(width / 2 + 0.12), z), color, mat)
+			trim(seg, Vector3.new(0.07, 0.34, 0.34), Vector3.new(0, -(width / 2 + 0.36), z), color, mat, { Shape = Enum.PartType.Cylinder }, ALONG)
+		end
+		-- the reel crank: an arm and a knob on the outside of the reel that winds during the haul
+		local function crank(color: Color3, knob: Color3, mat: Enum.Material?, knobMat: Enum.Material?)
+			trim("RodReel", Vector3.new(0.3, 0.55, 0.55), Vector3.new(0.92, 0, 0), color, mat, { Shape = Enum.PartType.Cylinder })
+			trim("RodReel", Vector3.new(0.14, 1.1, 0.22), Vector3.new(1.08, 0.42, 0), color, mat, { Name = "CrankArm" }):SetAttribute("Spin", true)
+			trim("RodReel", Vector3.new(0.4, 0.4, 0.4), Vector3.new(1.2, 0.9, 0), knob, knobMat, { Shape = Enum.PartType.Ball, Name = "CrankKnob" }):SetAttribute("Spin", true)
+		end
+		st.trim(trim, band, guide, crank, ALONG, ringColor, rodColor)
+		local winch = box(model, winchFrame, Vector3.new(10, 8, 10), Vector3.new(0, 4, 0), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, Name = hitName })
+		local wpp = prompt(winch, "Fish", objectText, 0.35, 14)
+		wpp.Name = promptName
+		local sign = label(winch, signText, UDim2.fromOffset(360, 70), Vector3.new(0, 13, 0), ringColor)
+		sign.MaxDistance = 260
+		return winch, sign
 	end
-	local ALONG = CFrame.Angles(0, math.rad(90), 0) -- a cylinder's axis (X) turned to run along the rod (Z)
-	-- a ring around a section (z: along the section, -Z is towards the tip)
-	local function band(seg: string, width: number, z: number, len: number, color: Color3, mat: Enum.Material?)
-		return trim(seg, Vector3.new(len, width, width), Vector3.new(0, 0, z), color, mat, { Shape = Enum.PartType.Cylinder }, ALONG)
+	-- The redo has no rods or egg mats: they are still built (FarmService wires their prompts) but into a
+	-- folder that is never parented, so nothing of them is in the world.
+	local stowed = newSection("Stowed")
+	local function rodHome(normal: Instance): Instance
+		return if Config.REDO.world then stowed else normal
 	end
-	-- a line guide: a little stand-off under the blank with an eyelet ring
-	local function guide(seg: string, width: number, z: number, color: Color3, mat: Enum.Material?)
-		trim(seg, Vector3.new(0.08, 0.28, 0.08), Vector3.new(0, -(width / 2 + 0.12), z), color, mat)
-		trim(seg, Vector3.new(0.07, 0.34, 0.34), Vector3.new(0, -(width / 2 + 0.36), z), color, mat, { Shape = Enum.PartType.Cylinder }, ALONG)
-	end
-	-- the reel crank: an arm and a knob on the outside of the reel that winds during the haul
-	local function crank(color: Color3, knob: Color3, mat: Enum.Material?, knobMat: Enum.Material?)
-		trim("RodReel", Vector3.new(0.3, 0.55, 0.55), Vector3.new(0.92, 0, 0), color, mat, { Shape = Enum.PartType.Cylinder })
-		trim("RodReel", Vector3.new(0.14, 1.1, 0.22), Vector3.new(1.08, 0.42, 0), color, mat, { Name = "CrankArm" }):SetAttribute("Spin", true)
-		trim("RodReel", Vector3.new(0.4, 0.4, 0.4), Vector3.new(1.2, 0.9, 0), knob, knobMat, { Shape = Enum.PartType.Ball, Name = "CrankKnob" }):SetAttribute("Spin", true)
-	end
-	st.trim(trim, band, guide, crank, ALONG, ringColor, rodColor)
-	local winch = box(model, winchFrame, Vector3.new(10, 8, 10), Vector3.new(0, 4, 0), Color3.new(1, 1, 1), nil, { Transparency = 1, CanCollide = false, Name = hitName })
-	local wpp = prompt(winch, "Fish", objectText, 0.35, 14)
-	wpp.Name = promptName
-	local sign = label(winch, signText, UDim2.fromOffset(360, 70), Vector3.new(0, 13, 0), ringColor)
-	sign.MaxDistance = 260
-	return winch, sign
-	end
-	model = main -- (the egg rod is on the raft: it is always there)
+	model = rodHome(main) -- (the egg rod is on the raft: it is always there)
 	local winch = rodStation(Config.WINCH_POS, 90, "Rod", "Winch", "WinchPrompt", "Egg Rod", "FISH FOR EGGS!", Color3.fromRGB(255, 210, 70), Color3.fromRGB(255, 120, 90), nil, "egg")
 	-- the Deep Rod: points out over the starboard rail. Its sign is rewritten by the owner's
 	-- client (DeepRodView) with the unlock / cooldown countdown. (a section: it arrives with stage 3)
-	model = secDeep
-	local deepWinch, dsign = rodStation(Config.DEEP_ROD.pos, -90, "DeepRod", "DeepWinch", "DeepRodPrompt", "Deep Rod", "DEEP ROD", Color3.fromRGB(150, 110, 255), Color3.fromRGB(120, 230, 255), nil, "deep")
+	model = rodHome(secDeep)
+	local deepWinch, dsign =
+		rodStation(Config.DEEP_ROD.pos, -90, "DeepRod", "DeepWinch", "DeepRodPrompt", "Deep Rod", "DEEP ROD", Color3.fromRGB(150, 110, 255), Color3.fromRGB(120, 230, 255), nil, "deep")
 	dsign.Name = "DeepSign"
 	-- a signpost beside the Deep Rod: the "No Rod Timers" pass can be bought right here
 	do
@@ -1809,14 +2058,15 @@ local function buildShip(world: Folder, index: number): Ship
 	end
 	-- the Abyss Rod: on the Floor 3 balcony, pointing straight out astern. Its sign is rewritten by
 	-- the owner's client (ShipView) with Floor 3 / unlock / cooldown.
-	model = secPoop -- (a section: it arrives with stage 4)
-	local abyssWinch, asign = rodStation(Config.ABYSS_ROD.pos, 180, "AbyssRod", "AbyssWinch", "AbyssRodPrompt", "Abyss Rod", "ABYSS ROD", Color3.fromRGB(255, 60, 150), Color3.fromRGB(255, 120, 220), f3, "abyss")
+	model = rodHome(secPoop) -- (a section: it arrives with stage 4)
+	local abyssWinch, asign =
+		rodStation(Config.ABYSS_ROD.pos, 180, "AbyssRod", "AbyssWinch", "AbyssRodPrompt", "Abyss Rod", "ABYSS ROD", Color3.fromRGB(255, 60, 150), Color3.fromRGB(255, 120, 220), f3, "abyss")
 	asign.Name = "AbyssSign"
 
 	-- egg pedestals: 1-2 on the raft, 3-4 come with the Brig, 5 (the Deep Rod's) with stage 3
 	local pedestals = {}
 	for i, pp in Config.PEDESTAL_POS do
-		model = if i <= 2 then main elseif i == #Config.PEDESTAL_POS then secDeep else secShip
+		model = rodHome(if i <= 2 then main elseif i == #Config.PEDESTAL_POS then secDeep else secShip)
 		local frame = cf * CFrame.new(pp.X, deck + 0.4, pp.Z)
 		local ped = box(model, frame, Vector3.new(3.4, 1.6, 3.4), Vector3.new(0, 0.8, 0), Color3.fromRGB(80, 170, 230))
 		box(ped, frame, Vector3.new(4, 0.5, 4), Vector3.new(0, 0.25, 0), Color3.fromRGB(240, 240, 250)) -- (inside the mat, so it moves with it)
@@ -1828,7 +2078,7 @@ local function buildShip(world: Folder, index: number): Ship
 		pedestals[i] = ped
 	end
 	-- the Abyss Rod's own pedestal, on its balcony (index #PEDESTAL_POS + 1)
-	model = secPoop
+	model = rodHome(secPoop)
 	do
 		local i = #Config.PEDESTAL_POS + 1
 		local ap = Config.ABYSS_ROD.pedestal
@@ -1869,7 +2119,7 @@ local function buildShip(world: Folder, index: number): Ship
 	end
 	-- Launch cannon on the bow: "Launch" fires you across to the harbour island (the client does the
 	-- flight, see client/Travel). Off-centre so the bow walkway stays clear.
-	model = secBow -- (the raft walks straight to the harbour over its bridge; the bow brings the cannon)
+	model = rodHome(secBow) -- (the raft walks straight to the harbour over its bridge; the bow brings the cannon. The redo: the net cannon takes the bow)
 	do
 		local lf = boardFrame(0, -67, -Vector3.zAxis) -- (out on the bow tip, clear of the egg mats)
 		box(model, lf, Vector3.new(5.5, 1.4, 6), Vector3.new(0, 0.7, 0), WOOD_DARK)
@@ -1939,19 +2189,26 @@ local function buildShip(world: Folder, index: number): Ship
 	local arenaCenter = cf * CFrame.new(Config.ARENA_OFFSET, 0, Config.ARENA_OFFSET_Z)
 	-- the arena faces the ship: player monsters on the ship side, enemies on the far side
 	local arenaCf = CFrame.lookAt(arenaCenter.Position, arenaCenter.Position + (arenaCenter.Position - cf.Position).Unit)
+	if Config.REDO.world then
+		arenaCf = RedoWorld.arenaCf(index) -- the arenas sit behind the island, clear of the lane
+	end
 	local ring = Instance.new("Model")
 	ring.Name = "Arena"
-	ring.Parent = main -- (the arena is always there: the raft fights too)
+	ring.Parent = if Config.REDO.world then world else main -- (the arena is always there: the raft fights too)
 	ArenaBuilder.props(ring, arenaCf)
-	-- the lookout pier leaves from the ship's side, so it comes with the ship (stage 2)
-	local look = Instance.new("Model")
-	look.Name = "Lookout"
-	look.Parent = secShip
-	buildLookout(look, cf, arenaCf)
-	-- starboard: just the landing the lookout pier leaves from; port: boarding stairs up from the
-	-- water, so anyone who jumped or swam off climbs back aboard there
-	buildBoardingRamp(model, cf, index, 1, 0.8, false)
-	buildBoardingRamp(model, cf, index, -1, 0.3)
+	if not Config.REDO.world then
+		-- the lookout pier leaves from the ship's side, so it comes with the ship (stage 2)
+		local look = Instance.new("Model")
+		look.Name = "Lookout"
+		look.Parent = secShip
+		buildLookout(look, cf, arenaCf)
+		-- starboard: just the landing the lookout pier leaves from
+		buildBoardingRamp(model, cf, index, 1, 0.8, false)
+	end
+	-- port: boarding stairs up from the water (the redo boards by a ramp from the dock instead)
+	if not Config.REDO.world then
+		buildBoardingRamp(model, cf, index, -1, 0.3)
+	end
 
 	-- boarding gate: a see-through wall across the bow ramp that only this ship's crew can walk
 	-- through (collision groups, see WorldBuilder.setCrew). Everyone else bounces off it, so
@@ -1959,7 +2216,15 @@ local function buildShip(world: Folder, index: number): Ship
 	do
 		-- Visitors may walk aboard (see setupCollisionGroups), so the gate is built invisible, with no
 		-- "CREW ONLY" label. The part stays in its collision group so crew-only can be switched back on.
-		local gate = box(main, cf, Vector3.new(24, 26, 1.5), Vector3.new(0, 13, -80.5), Color3.fromRGB(120, 210, 255), Enum.Material.ForceField, { Transparency = 1, CanQuery = false, Name = "ShipGate", CollisionGroup = "ShipGate" .. index })
+		local gate = box(
+			main,
+			cf,
+			Vector3.new(24, 26, 1.5),
+			Vector3.new(0, 13, -80.5),
+			Color3.fromRGB(120, 210, 255),
+			Enum.Material.ForceField,
+			{ Transparency = 1, CanQuery = false, Name = "ShipGate", CollisionGroup = "ShipGate" .. index }
+		)
 		gate:SetAttribute("ShipIndex", index)
 	end
 
@@ -1986,6 +2251,9 @@ local function buildShip(world: Folder, index: number): Ship
 	sign.StudsOffset = Vector3.new(0, 0, 0)
 
 	model = main
+	if Config.REDO.world then
+		RedoWorld.buildBowCannon(main, cf, index) -- the net cannon on the bow
+	end
 	model:SetAttribute("ShipIndex", index)
 	model:SetAttribute("ArenaCf", arenaCf)
 	model:SetAttribute("ShipCf", cf)
@@ -2131,11 +2399,27 @@ function WorldBuilder.buildTrench(ship: Ship, deep: any)
 			for _ = 1, 10 do
 				local f = wallSpot(y())
 				box(folder, f, Vector3.new(rng:NextNumber(4, 9), rng:NextNumber(2, 4), 4), Vector3.zero, Color3.fromRGB(240, 215, 150), Enum.Material.Sand)
-				local star = box(folder, f * CFrame.new(0, 2, 1.5) * CFrame.Angles(0, 0, rng:NextNumber(0, 6)), Vector3.new(1.8, 1.8, 0.4), Vector3.zero, Color3.fromRGB(255, 130, 90), nil, { CanCollide = false })
+				local star = box(
+					folder,
+					f * CFrame.new(0, 2, 1.5) * CFrame.Angles(0, 0, rng:NextNumber(0, 6)),
+					Vector3.new(1.8, 1.8, 0.4),
+					Vector3.zero,
+					Color3.fromRGB(255, 130, 90),
+					nil,
+					{ CanCollide = false }
+				)
 				star.Name = "Starfish"
 			end
 			for r = 0, 5 do
-				local ray = box(folder, center * CFrame.new(rng:NextNumber(-18, 18), top - 18, rng:NextNumber(-18, 18)) * CFrame.Angles(0, 0, math.rad(12)), Vector3.new(2.5, 36, 0.4), Vector3.zero, Color3.fromRGB(255, 250, 200), Enum.Material.Neon, { CanCollide = false, Transparency = 0.8 })
+				local ray = box(
+					folder,
+					center * CFrame.new(rng:NextNumber(-18, 18), top - 18, rng:NextNumber(-18, 18)) * CFrame.Angles(0, 0, math.rad(12)),
+					Vector3.new(2.5, 36, 0.4),
+					Vector3.zero,
+					Color3.fromRGB(255, 250, 200),
+					Enum.Material.Neon,
+					{ CanCollide = false, Transparency = 0.8 }
+				)
 				ray.Name = "SunRay" .. r
 			end
 		elseif look == "Kelp" then
@@ -2143,9 +2427,25 @@ function WorldBuilder.buildTrench(ship: Ship, deep: any)
 				local f = wallSpot(top - H + 1)
 				local h = rng:NextInteger(5, 9)
 				for s = 0, h do
-					box(folder, f * CFrame.new(math.sin(s * 0.7) * 0.8, s * 3.2, 2), Vector3.new(1.1, 3.4, 1.1), Vector3.zero, Color3.fromRGB(50, 150 + s * 5, 70), nil, { CanCollide = false, Name = "Kelp" })
+					box(
+						folder,
+						f * CFrame.new(math.sin(s * 0.7) * 0.8, s * 3.2, 2),
+						Vector3.new(1.1, 3.4, 1.1),
+						Vector3.zero,
+						Color3.fromRGB(50, 150 + s * 5, 70),
+						nil,
+						{ CanCollide = false, Name = "Kelp" }
+					)
 					if s % 2 == 0 then
-						box(folder, f * CFrame.new(1.2, s * 3.2, 2) * CFrame.Angles(0, 0, math.rad(-30)), Vector3.new(2.2, 0.3, 1.2), Vector3.zero, Color3.fromRGB(80, 200, 90), nil, { CanCollide = false })
+						box(
+							folder,
+							f * CFrame.new(1.2, s * 3.2, 2) * CFrame.Angles(0, 0, math.rad(-30)),
+							Vector3.new(2.2, 0.3, 1.2),
+							Vector3.zero,
+							Color3.fromRGB(80, 200, 90),
+							nil,
+							{ CanCollide = false }
+						)
 					end
 				end
 			end
@@ -2182,7 +2482,8 @@ function WorldBuilder.buildTrench(ship: Ship, deep: any)
 			for i = 1, 8 do
 				local f = wallSpot(y())
 				if i % 2 == 0 then
-					local cannon = box(folder, f * CFrame.new(0, 0, 2) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), Vector3.new(4, 1.4, 1.4), Vector3.zero, Color3.fromRGB(45, 45, 55), Enum.Material.Metal)
+					local cannon =
+						box(folder, f * CFrame.new(0, 0, 2) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), Vector3.new(4, 1.4, 1.4), Vector3.zero, Color3.fromRGB(45, 45, 55), Enum.Material.Metal)
 					cannon.Shape = Enum.PartType.Cylinder
 				else
 					box(folder, f * CFrame.new(0, 0, 2), Vector3.new(3, 2, 2), Vector3.zero, Color3.fromRGB(120, 80, 40), Enum.Material.Wood)
@@ -2200,7 +2501,15 @@ function WorldBuilder.buildTrench(ship: Ship, deep: any)
 				local f = wallSpot(y())
 				box(folder, f * CFrame.new(0, 0, 1.5), Vector3.new(rng:NextNumber(4, 8), rng:NextNumber(3, 6), 3), Vector3.zero, Color3.fromRGB(210, 235, 250), Enum.Material.Ice)
 				if i % 2 == 0 then
-					local c = box(folder, f * CFrame.new(0, 3, 2.5) * CFrame.Angles(math.rad(-30), 0, math.rad(rng:NextNumber(-20, 20))), Vector3.new(1.4, 5, 1.4), Vector3.zero, zone.color, Enum.Material.Neon, { CanCollide = false })
+					local c = box(
+						folder,
+						f * CFrame.new(0, 3, 2.5) * CFrame.Angles(math.rad(-30), 0, math.rad(rng:NextNumber(-20, 20))),
+						Vector3.new(1.4, 5, 1.4),
+						Vector3.zero,
+						zone.color,
+						Enum.Material.Neon,
+						{ CanCollide = false }
+					)
 					light(c, zone.color, 12)
 				end
 			end
@@ -2221,7 +2530,15 @@ function WorldBuilder.buildTrench(ship: Ship, deep: any)
 				local h = rng:NextNumber(8, 22)
 				box(folder, f * CFrame.new(0, h / 2, 2), Vector3.new(3, h, 3), Vector3.zero, Color3.fromRGB(30, 25, 45), Enum.Material.Basalt)
 				if i % 2 == 0 then
-					local c = box(folder, f * CFrame.new(0, h + 1, 2) * CFrame.Angles(math.rad(35), math.rad(45), 0), Vector3.new(2, 2, 2), Vector3.zero, zone.color, Enum.Material.Neon, { CanCollide = false })
+					local c = box(
+						folder,
+						f * CFrame.new(0, h + 1, 2) * CFrame.Angles(math.rad(35), math.rad(45), 0),
+						Vector3.new(2, 2, 2),
+						Vector3.zero,
+						zone.color,
+						Enum.Material.Neon,
+						{ CanCollide = false }
+					)
 					light(c, zone.color, 16)
 				end
 			end
@@ -2265,8 +2582,13 @@ end
 -- Ship Workshop paint: the sail cloth and the hull stripe take the owner's chosen colours
 -- (nil = back to the defaults when the ship is free again)
 function WorldBuilder.applyFlag(ship: Ship, design: { color: string, emblem: string }?)
+	if (ship :: any).plot then
+		return -- a cliff plot (RedoWorld.buildPlot) has no hull to dress
+	end
 	local flag = ship.model:FindFirstChild("Flag", true) :: BasePart? -- (it hangs on the mast, in a section)
-	if not flag then return end
+	if not flag then
+		return
+	end
 	flag.Color = Config.FLAG_COLORS[1].color
 	for _, entry in Config.FLAG_COLORS do
 		if design and design.color == entry.id then
@@ -2276,11 +2598,16 @@ function WorldBuilder.applyFlag(ship: Ship, design: { color: string, emblem: str
 	end
 	for _, face in flag:GetChildren() do
 		local image = face:FindFirstChild("Emblem") :: ImageLabel?
-		if image then image.Image = if design then Config.ICONS[design.emblem] or "" else "" end
+		if image then
+			image.Image = if design then Config.ICONS[design.emblem] or "" else ""
+		end
 	end
 end
 
 function WorldBuilder.applyPaint(ship: Ship, paint: { sail: string?, stripe: string? }?)
+	if (ship :: any).plot then
+		return
+	end
 	local function pick(list: { any }, id: string?): Color3
 		for _, p in list do
 			if p.id == id then
@@ -2341,7 +2668,7 @@ local function setCannonLoaded(ship: Ship, n: number, loaded: boolean)
 		ball.Transparency = if loaded then 0 else 1
 	end
 	local mount = fittings:FindFirstChild("CannonMount" .. n)
-	local pp = if mount then (mount:FindFirstChild("CannonPrompt") :: ProximityPrompt?) else nil
+	local pp = if mount then mount:FindFirstChild("CannonPrompt") :: ProximityPrompt? else nil
 	if pp then
 		pp.Enabled = not loaded
 		pp:SetAttribute("Live", not loaded) -- the client's prompt manager respects this too
@@ -2350,6 +2677,9 @@ end
 
 -- a battle starts: every loaded cannon fires and is empty again
 function WorldBuilder.fireCannons(ship: Ship)
+	if (ship :: any).plot then
+		return
+	end
 	for n = 1, MAX_CANNONS do
 		if ship.model:GetAttribute("Cannon" .. n .. "Loaded") == true then
 			setCannonLoaded(ship, n, false)
@@ -2361,6 +2691,9 @@ end
 -- per level), plus the mounts, prompts and cannonballs of the deck cannons. The cannons, crow's nest
 -- and figurehead themselves are Blender rigs drawn on the client (FittingView) from the Fit_* attributes.
 function WorldBuilder.applyFittings(ship: Ship, fit: { [string]: number }?)
+	if (ship :: any).plot then
+		return
+	end
 	local f = fit or {}
 	-- the ship's fittings only exist where the ship does: deck cannons from stage 3 (the quarterdeck),
 	-- the crow's nest from stage 2 (the mast), and plating only along the hull that has been built
@@ -2426,7 +2759,15 @@ function WorldBuilder.applyFittings(ship: Ship, fit: { [string]: number }?)
 		box(m, cf, Vector3.new(6.2, 0.35, 4.4), Vector3.new(sx * Config.CANNON_X, deckTop + base - 0.17, z), WOOD_LIGHT, Enum.Material.Wood)
 		-- same origin and yaw as FittingView: barrel along local -Z, turned to point out over the rail
 		local origin = cf * CFrame.new(sx * Config.CANNON_X, deckTop + base, z) * CFrame.Angles(0, if sx < 0 then math.pi / 2 else -math.pi / 2, 0)
-		local ball = box(m, origin, Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 1.88, -3.3), Color3.fromRGB(28, 28, 38), Enum.Material.Metal, { Name = "CannonBall" .. n, CanCollide = false, CanQuery = false, CastShadow = false })
+		local ball = box(
+			m,
+			origin,
+			Vector3.new(1.15, 1.15, 1.15),
+			Vector3.new(0, 1.88, -3.3),
+			Color3.fromRGB(28, 28, 38),
+			Enum.Material.Metal,
+			{ Name = "CannonBall" .. n, CanCollide = false, CanQuery = false, CastShadow = false }
+		)
 		ball.Shape = Enum.PartType.Ball
 		local pp = prompt(mount, "Load Cannonball", "Cannon", 0.3, 10)
 		pp.Name = "CannonPrompt"
@@ -2558,6 +2899,12 @@ function WorldBuilder.shipStageFor(nestsOwned: number): number
 end
 
 function WorldBuilder.applyShipStage(ship: Ship, stage: number)
+	if (ship :: any).plot then
+		return
+	end
+	if Config.REDO.world then
+		stage = Config.REDO.shipStage -- the redo: one fixed hull for everyone
+	end
 	if ship.stageShown == stage then
 		return
 	end
@@ -2635,6 +2982,9 @@ function WorldBuilder.applyShipStage(ship: Ship, stage: number)
 end
 
 function WorldBuilder.applyShipTier(ship: Ship, tier: number)
+	if (ship :: any).plot then
+		return
+	end
 	if ship.tierShown == tier then
 		return
 	end
@@ -2682,7 +3032,9 @@ function WorldBuilder.applyShipTier(ship: Ship, tier: number)
 			for _, sx in { -1, 1 } do
 				local x = W / 2 - 0.5
 				for _, span in Config.NEST_BAY_SPANS do
-					if z >= span[1] and z <= span[2] then x += Config.NEST_BAY_WIDTH end
+					if z >= span[1] and z <= span[2] then
+						x += Config.NEST_BAY_WIDTH
+					end
 				end
 				b(Vector3.new(0.4, 1.4, 0.4), Vector3.new(sx * x, deck + 4.1, z), Color3.fromRGB(40, 44, 60))
 				b(Vector3.new(1.1, 1.1, 1.1), Vector3.new(sx * x, deck + 5.4, z), Color3.fromRGB(255, 220, 130), Enum.Material.Neon)
@@ -2790,7 +3142,8 @@ function WorldBuilder.applyShipTier(ship: Ship, tier: number)
 		for _, o in { { -1.5, -1.5 }, { 1.5, -1.5 }, { -1.5, 1.5 }, { 1.5, 1.5 }, { 0, 0 } } do
 			b(Vector3.new(0.8, 1.8, 0.8), Vector3.new(o[1], deck + 63, mp.Z + o[2]), GOLD, Enum.Material.Metal)
 		end
-		local rainbow = { Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 170, 60), Color3.fromRGB(255, 235, 80), Color3.fromRGB(90, 220, 110), Color3.fromRGB(80, 170, 255), Color3.fromRGB(190, 110, 255) }
+		local rainbow =
+			{ Color3.fromRGB(255, 80, 80), Color3.fromRGB(255, 170, 60), Color3.fromRGB(255, 235, 80), Color3.fromRGB(90, 220, 110), Color3.fromRGB(80, 170, 255), Color3.fromRGB(190, 110, 255) }
 		for i, c in rainbow do
 			b(Vector3.new(0.25, 0.9, 14), Vector3.new(0, deck + 64.4 - i * 0.9, mp.Z + 9), c, Enum.Material.Neon)
 		end
@@ -2919,6 +3272,32 @@ function WorldBuilder.build()
 	world.Parent = workspace
 	buildLighting()
 	setupCollisionGroups()
+	if Config.REDO.world then
+		-- the redo: clean island, dock, ships in a row, the lane (server/RedoWorld)
+		buildOcean(RedoWorld.oceanBounds())
+		local faces = RedoWorld.buildIsland(world)
+		WorldBuilder.leaderboardFace = faces.Depth
+		WorldBuilder.catchesFace = faces.Catches
+		-- the cliff with a plot per player (water pen + net cannon at the edge) instead of the dock and ships
+		RedoWorld.buildCliff(world)
+		RedoWorld.buildLane(world)
+		RedoWorld.buildSwimBox(world)
+		for i = 1, Config.SHIP_COUNT do
+			local plot = RedoWorld.buildPlot(world, i) :: any
+			WorldBuilder.ships[i] = plot
+			local ring = Instance.new("Model")
+			ring.Name = "Arena"
+			ring.Parent = world
+			ArenaBuilder.props(ring, plot.arenaCf)
+			task.wait()
+		end
+		ArenaBuilder.paintTerrain()
+		for i = 1, Config.SHIP_COUNT do
+			ArenaBuilder.terrain(WorldBuilder.ships[i].arenaCf)
+			task.wait()
+		end
+		return
+	end
 	buildOcean()
 	buildHub(world)
 	buildSwimWall(world)

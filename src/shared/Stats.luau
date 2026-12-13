@@ -620,4 +620,138 @@ function Stats.rodSkipPrice(bestDepth: number): number
 	return math.max(R.minPrice, math.floor(Stats.coinsPerMinute(bestDepth) * R.incomeShare))
 end
 
+---------------------------------------------------------------------------
+-- The redo: net cannon, seas and ranks (Config.REDO). Shared so the HUD shows the same numbers
+-- the server uses.
+---------------------------------------------------------------------------
+
+-- The furthest sea this rank can net in
+function Stats.rankCap(rank: number?): number
+	local R = Config.RANK
+	return math.clamp(R.firstCap + R.step * ((rank or 1) - 1), 1, #Config.SEAS)
+end
+
+-- The top rank (its cap is the last sea)
+function Stats.rankMax(): number
+	local R = Config.RANK
+	return 1 + math.ceil((#Config.SEAS - R.firstCap) / R.step)
+end
+
+-- Coins to go from this rank to the next
+function Stats.rankCost(rank: number): number
+	local R = Config.RANK
+	return Stats.stagePrice(1 + (rank - 1) * R.stagePerRank, R.minutes)
+end
+
+-- Best depth needed to go from this rank to the next
+function Stats.rankNeedDepth(rank: number): number
+	return math.max(0, rank - 1) * Config.RANK.depthPerRank
+end
+
+-- Why this rank can't rank up yet ("max", "depth", "coins") or nil when it can
+function Stats.rankBlock(rank: number, bestDepth: number, coins: number): string?
+	if rank >= Stats.rankMax() then
+		return "max"
+	elseif bestDepth < Stats.rankNeedDepth(rank) then
+		return "depth"
+	elseif coins < Stats.rankCost(rank) then
+		return "coins"
+	end
+	return nil
+end
+
+function Stats.rankTitle(rank: number?): string
+	return Config.RANK_TITLES[math.clamp(rank or 1, 1, #Config.RANK_TITLES)]
+end
+
+-- Price of a cannon upgrade's next level (nil = maxed)
+function Stats.cannonPrice(id: string, level: number): number?
+	local u = Config.CANNON_UPGRADES[id]
+	if not u or level >= u.max then
+		return nil
+	end
+	return Stats.stagePrice(1 + level * u.stageStep, u.minutes)
+end
+
+local function cannonLevel(cannon: any?, id: string): number
+	return if cannon then cannon[id] or 0 else 0
+end
+
+-- Seconds between shots
+function Stats.reloadSeconds(cannon: any?): number
+	return Config.CANNON.reload * (1 - Config.CANNON_UPGRADES.Reload.per) ^ cannonLevel(cannon, "Reload")
+end
+
+-- Net hit radius in studs
+function Stats.netRadius(cannon: any?): number
+	return Config.CANNON.netRadius * (1 + Config.CANNON_UPGRADES.NetSize.per * cannonLevel(cannon, "NetSize"))
+end
+
+-- Star luck multiplier from Net Luck (multiplies the 2-star-and-up weights)
+function Stats.netLuck(cannon: any?): number
+	return 1 + Config.CANNON_UPGRADES.Luck.per * cannonLevel(cannon, "Luck")
+end
+
+-- Golden / Rainbow chance multiplier from Golden Net
+function Stats.goldenMult(cannon: any?): number
+	return 1 + Config.CANNON_UPGRADES.Golden.per * cannonLevel(cannon, "Golden")
+end
+
+-- Which bow cannon look you have (1..5, Config.CANNON.tiers): from your total upgrade levels
+function Stats.cannonTier(cannon: any?): number
+	local total = 0
+	for _, k in Config.CANNON_UPGRADE_ORDER do
+		total += cannonLevel(cannon, k)
+	end
+	local tier = 1
+	for i, t in Config.CANNON.tiers do
+		if total >= t.from then
+			tier = i
+		end
+	end
+	return tier
+end
+
+-- Distance from the bow line where sea i starts and ends
+function Stats.seaSpan(i: number): (number, number)
+	local L = Config.LANE
+	local a = L.start + (i - 1) * L.seaLength
+	return a, a + L.seaLength
+end
+
+-- Which sea a distance from the bow line falls in (0 = short of sea 1, #SEAS + 1 = past the last)
+function Stats.seaAt(dist: number): number
+	local L = Config.LANE
+	if dist < L.start then
+		return 0
+	end
+	return math.min(#Config.SEAS + 1, 1 + math.floor((dist - L.start) / L.seaLength))
+end
+
+-- The furthest a cannon of this rank can shoot (end of its last sea)
+function Stats.cannonRange(rank: number?): number
+	local _, b = Stats.seaSpan(Stats.rankCap(rank))
+	return b
+end
+
+-- Star weights (1..4 stars) for a leaper in sea i, before luck
+function Stats.seaStarWeights(i: number): { number }
+	local n = #Config.SEAS
+	local t = if n > 1 then (math.clamp(i, 1, n) - 1) / (n - 1) else 0
+	local out = {}
+	for k, near in Config.SEA_STARS_NEAR do
+		out[k] = near + (Config.SEA_STARS_FAR[k] - near) * t
+	end
+	return out
+end
+
+-- Star weights with luck applied: luck multiplies every weight past 1 star
+function Stats.luckyStarWeights(i: number, luck: number): { number }
+	local w = Stats.seaStarWeights(i)
+	for k = 2, #w do
+		w[k] *= luck
+	end
+	return w
+end
+
 return Stats

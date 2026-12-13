@@ -101,16 +101,28 @@ local function nameTag(slot: Slot, sp: string, lvl: number, stars: number, heigh
 	local gui = tag(slot.anchor, UDim2.fromOffset(170, 92), Vector3.new(0, height + 1.6, 0))
 	local col = MonsterModels.elementColor(sp)
 	UI.label({ Text = UI.stars(stars, slot.anchor:GetAttribute("Sixth") == true), Size = UDim2.new(1, 0, 0.22, 0), TextColor3 = if stars >= 6 then Config.RARITY[6].color else C.Gold, Parent = gui })
-	UI.label({ Text = variantPrefix(v) .. (if def then def.name else sp) .. ' <font color="#FFCD32">Lv.' .. lvl .. "</font>", Size = UDim2.new(1, 0, 0.34, 0), Position = UDim2.fromScale(0, 0.22), Parent = gui })
+	UI.label({
+		Text = variantPrefix(v) .. (if def then def.name else sp) .. ' <font color="#FFCD32">Lv.' .. lvl .. "</font>",
+		Size = UDim2.new(1, 0, 0.34, 0),
+		Position = UDim2.fromScale(0, 0.22),
+		Parent = gui,
+	})
 	-- damage sticker: how hard it hits per second
-	local sticker = UI.panel({ Color = Color3.fromRGB(255, 120, 100), Radius = 8, Size = UDim2.new(0.62, 0, 0.24, 0), Position = UDim2.fromScale(0.5, 0.57), AnchorPoint = Vector2.new(0.5, 0), Parent = gui })
+	local sticker =
+		UI.panel({ Color = Color3.fromRGB(255, 120, 100), Radius = 8, Size = UDim2.new(0.62, 0, 0.24, 0), Position = UDim2.fromScale(0.5, 0.57), AnchorPoint = Vector2.new(0.5, 0), Parent = gui })
 	local fusionDps = slot.anchor:GetAttribute("FusionDps")
 	local fusionHp = slot.anchor:GetAttribute("FusionHp")
 	local profile = {
 		power = slot.anchor:GetAttribute("PowerId"),
 		fusion = if typeof(fusionDps) == "number" and typeof(fusionHp) == "number" then { dps = fusionDps, hp = fusionHp } else nil,
 	}
-	UI.label({ Text = "DMG " .. Format.abbrev(math.floor(Stats.dps(sp, lvl, nil, v, slot.anchor:GetAttribute("Sixth") == true, profile) + 0.5)) .. "/s", Size = UDim2.new(1, -6, 0.82, 0), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5), Parent = sticker })
+	UI.label({
+		Text = "DMG " .. Format.abbrev(math.floor(Stats.dps(sp, lvl, nil, v, slot.anchor:GetAttribute("Sixth") == true, profile) + 0.5)) .. "/s",
+		Size = UDim2.new(1, -6, 0.82, 0),
+		Position = UDim2.fromScale(0.5, 0.5),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Parent = sticker,
+	})
 	local row = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0.17, 0), Position = UDim2.fromScale(0, 0.83), Parent = gui })
 	UI.new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, Padding = UDim.new(0, 4), Parent = row })
 	if def then
@@ -131,14 +143,14 @@ local function nameTag(slot: Slot, sp: string, lvl: number, stars: number, heigh
 	if slot.anchor:GetAttribute("RestUntil") then
 		local sleepGui = tag(slot.anchor, UDim2.fromOffset(190, 120), Vector3.new(0, height * 0.75 + 2.4, 0), SLEEP_TAG_DISTANCE)
 		sleepGui.Enabled = false
-		;(slot :: any).sleepGui = sleepGui
-		;(slot :: any).rest = UI.label({ Text = "", TextColor3 = Color3.fromRGB(190, 215, 255), MaxText = 34, Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 1, -40), Parent = sleepGui })
+		(slot :: any).sleepGui = sleepGui;
+		(slot :: any).rest = UI.label({ Text = "", TextColor3 = Color3.fromRGB(190, 215, 255), MaxText = 34, Size = UDim2.new(1, 0, 0, 40), Position = UDim2.new(0, 0, 1, -40), Parent = sleepGui })
 		-- three "Z"s that drift up and fade, one after another, so the sleeper is clearly dozing
 		local zs: { TextLabel } = {}
 		for i = 1, 3 do
 			zs[i] = UI.label({ Text = "Z", TextColor3 = Color3.fromRGB(215, 230, 255), MaxText = 40, Size = UDim2.fromOffset(34, 34), Position = UDim2.fromOffset(110, 60), Parent = sleepGui })
 		end
-		;(slot :: any).sleepZ = zs
+		(slot :: any).sleepZ = zs
 	end
 end
 
@@ -156,16 +168,16 @@ local function clearSlot(slot: Slot)
 		slot.gui = nil
 	end
 	slot.timer = nil
-	;(slot :: any).rest = nil
+	(slot :: any).rest = nil
 	local bg = (slot :: any).battleGui :: BillboardGui?
 	if bg then
-		bg:Destroy()
-		;(slot :: any).battleGui = nil
+		bg:Destroy();
+		(slot :: any).battleGui = nil
 	end
 	local sg = (slot :: any).sleepGui :: BillboardGui?
 	if sg then
-		sg:Destroy()
-		;(slot :: any).sleepGui = nil
+		sg:Destroy();
+		(slot :: any).sleepGui = nil
 	end
 end
 
@@ -290,13 +302,30 @@ local function buildNest(slot: Slot)
 		-- a small coin + price chip floating over the empty nest, sized in studs
 		local gui = UI.new("BillboardGui", { Size = UDim2.fromScale(4.2, 1.4), StudsOffsetWorldSpace = Vector3.new(0, 1.6, 0), LightInfluence = 0, MaxDistance = 120, Parent = pad })
 		UI.new("ImageLabel", { BackgroundTransparency = 1, Image = Config.ICONS.Coin, Size = UDim2.fromScale(0.34, 1), SizeConstraint = Enum.SizeConstraint.RelativeYY, Parent = gui })
-		UI.label({ Text = Format.abbrev((pad:GetAttribute("Price") or 0) :: number), TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.fromScale(0.64, 0.9), Position = UDim2.fromScale(0.36, 0.05), TextColor3 = C.Gold, Parent = gui })
+		UI.label({
+			Text = Format.abbrev((pad:GetAttribute("Price") or 0) :: number),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Size = UDim2.fromScale(0.64, 0.9),
+			Position = UDim2.fromScale(0.36, 0.05),
+			TextColor3 = C.Gold,
+			Parent = gui,
+		})
 		slot.gui = gui
 	end
 end
 
 local function pedSig(ped: BasePart): string
-	return table.concat({ tostring(ped:GetAttribute("Sp")), tostring(ped:GetAttribute("Lvl")), tostring(ped:GetAttribute("Stars")), tostring(ped:GetAttribute("Price")), tostring(ped:GetAttribute("Active")), tostring(ped:GetAttribute("Variant")) }, "|")
+	return table.concat(
+		{
+			tostring(ped:GetAttribute("Sp")),
+			tostring(ped:GetAttribute("Lvl")),
+			tostring(ped:GetAttribute("Stars")),
+			tostring(ped:GetAttribute("Price")),
+			tostring(ped:GetAttribute("Active")),
+			tostring(ped:GetAttribute("Variant")),
+		},
+		"|"
+	)
 end
 
 local function buildPedestal(slot: Slot)
@@ -312,7 +341,12 @@ local function buildPedestal(slot: Slot)
 	slot.egg = egg
 	slot.base = ped.CFrame * CFrame.new(0, ped.Size.Y / 2 + 1.6 * EGG_SCALE, 0)
 	local gui = eggTag(slot, egg, 9, 3.2)
-	UI.label({ Text = variantPrefix(ped:GetAttribute("Variant") :: string?) .. eggType(sp) .. ' Egg <font color="#FFCD32">Lv.' .. lvl .. "</font>", Size = UDim2.new(1, 0, 0.36, 0), Position = UDim2.fromScale(0, 0.24), Parent = gui })
+	UI.label({
+		Text = variantPrefix(ped:GetAttribute("Variant") :: string?) .. eggType(sp) .. ' Egg <font color="#FFCD32">Lv.' .. lvl .. "</font>",
+		Size = UDim2.new(1, 0, 0.36, 0),
+		Position = UDim2.fromScale(0, 0.24),
+		Parent = gui,
+	})
 	UI.label({ Text = "Rarity: ???", TextColor3 = C.Muted, Size = UDim2.new(1, 0, 0.22, 0), Position = UDim2.fromScale(0, 0.02), Parent = gui })
 	local priceNum = (ped:GetAttribute("Price") or 0) :: number
 	if priceNum > 0 then
@@ -680,12 +714,15 @@ function ShipView.init()
 				end
 				local battleGui = (slot :: any).battleGui :: BillboardGui?
 				if away and not battleGui then
-					battleGui = UI.new("BillboardGui", { Size = UDim2.fromOffset(150, 30), StudsOffsetWorldSpace = Vector3.new(0, MonsterModels.height(slot.rig) + 1.6, 0), LightInfluence = 0, MaxDistance = 60, Parent = anchor })
-					UI.label({ Text = "⚔ IN BATTLE", TextColor3 = Color3.fromRGB(130, 235, 255), Size = UDim2.fromScale(1, 1), Parent = battleGui })
-					;(slot :: any).battleGui = battleGui
+					battleGui = UI.new(
+						"BillboardGui",
+						{ Size = UDim2.fromOffset(150, 30), StudsOffsetWorldSpace = Vector3.new(0, MonsterModels.height(slot.rig) + 1.6, 0), LightInfluence = 0, MaxDistance = 60, Parent = anchor }
+					)
+					UI.label({ Text = "⚔ IN BATTLE", TextColor3 = Color3.fromRGB(130, 235, 255), Size = UDim2.fromScale(1, 1), Parent = battleGui });
+					(slot :: any).battleGui = battleGui
 				elseif not away and battleGui then
-					battleGui:Destroy()
-					;(slot :: any).battleGui = nil
+					battleGui:Destroy();
+					(slot :: any).battleGui = nil
 				end
 				if near and away then
 					-- hover a little above the nest, turning slowly, flickering like a projection
@@ -707,6 +744,17 @@ function ShipView.init()
 						cf = slot.base * CFrame.new(0, 2.2 + math.sin(t * 4) * 0.4, 0) * CFrame.Angles(0, math.sin(t * 2) * 0.3, 0)
 					elseif mark == "ok" then
 						cf = slot.base * CFrame.new(0, math.abs(math.sin(t * 5)) * 0.6, 0)
+					else
+						-- a pen nest (the redo's cliff plots): it swims slow laps round its lily pad,
+						-- half under the water, bobbing
+						local swim = anchor:GetAttribute("Swim") :: number?
+						if swim then
+							local a = t * 0.4 + slot.phase * 6
+							local h = MonsterModels.height(slot.rig)
+							local p = slot.base.Position + Vector3.new(math.cos(a) * swim, -h * 0.35 + math.sin(t * 1.8 + slot.phase) * 0.18, math.sin(a) * swim)
+							local ahead = Vector3.new(-math.sin(a), 0, math.cos(a))
+							cf = CFrame.lookAt(p, p + ahead) * CFrame.Angles(0, math.rad(180), 0)
+						end
 					end
 					-- a fainted monster sleeps: lying on its side, breathing slowly, until its rest is over
 					local asleep = fly == nil and ((anchor:GetAttribute("RestUntil") or 0) :: number) - now > 0

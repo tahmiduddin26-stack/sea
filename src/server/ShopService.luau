@@ -137,7 +137,11 @@ local function upgrade(player: Player, id: string)
 		data.coins -= price
 		data.shipTier = tier
 		Analytics.event(player, "ShipTier", tier)
-		toast(player, Config.SHIP_TIERS[tier] .. "! +" .. math.floor(Config.SHIPWRIGHT.coinPerTier * 100) .. "% coins, " .. math.floor(Config.SHIPWRIGHT.hatchPerTier * 100) .. "% faster hatching", Color3.fromRGB(90, 220, 120))
+		toast(
+			player,
+			Config.SHIP_TIERS[tier] .. "! +" .. math.floor(Config.SHIPWRIGHT.coinPerTier * 100) .. "% coins, " .. math.floor(Config.SHIPWRIGHT.hatchPerTier * 100) .. "% faster hatching",
+			Color3.fromRGB(90, 220, 120)
+		)
 	elseif id == "Floor" then
 		-- Upgrade Ship (replaces buying floors): the next Config.SHIP_STAGES stage
 		local stage = FarmService.shipStage(player) + 1
@@ -184,7 +188,9 @@ local function upgrade(player: Player, id: string)
 		data.coins -= p
 		data.upgrades[id] = lvl + 1
 		Analytics.event(player, "Upgrade", lvl + 1, { upgrade = id })
-		if _G.Earnaldo then _G.Earnaldo.milestone(player, "first upgrade") end
+		if _G.Earnaldo then
+			_G.Earnaldo.milestone(player, "first upgrade")
+		end
 		toast(player, Config.UPGRADES[id].name .. " upgraded!", Color3.fromRGB(90, 220, 120))
 	end
 	FarmService.syncAll(player)
@@ -235,7 +241,9 @@ local handlers: { [string]: (Player, any) -> (boolean, string?) } = {
 		if FarmService.inTutorial(player) or not ship or not station or not root or (root.Position - station.Position).Magnitude > 14 then
 			return false, "Visit the flag station on your ship"
 		end
-		if typeof(arg) ~= "table" or not table.find(Config.FLAG_EMBLEMS, arg.emblem) then return false, "Pick an emblem" end
+		if typeof(arg) ~= "table" or not table.find(Config.FLAG_EMBLEMS, arg.emblem) then
+			return false, "Pick an emblem"
+		end
 		for _, entry in Config.FLAG_COLORS do
 			if entry.id == arg.color then
 				local design = { color = entry.id, emblem = arg.emblem }
@@ -432,6 +440,85 @@ local handlers: { [string]: (Player, any) -> (boolean, string?) } = {
 	end,
 	Favorite = function(player, arg)
 		return ExtrasService.favorite(player, arg)
+	end,
+	-- the redo's UPGRADES vendor: arg = a Config.CANNON_UPGRADES id
+	CannonUp = function(player, arg)
+		local data = DataService.get(player)
+		local def = typeof(arg) == "string" and Config.CANNON_UPGRADES[arg]
+		if not data or not def then
+			return false, nil
+		end
+		local lvl = data.cannon[arg] or 0
+		local price = Stats.cannonPrice(arg, lvl)
+		if not price then
+			return false, "Already maxed!"
+		end
+		if data.coins < price then
+			return false, "Not enough coins! Battle to earn more"
+		end
+		Analytics.tag(player, "Shop", "Cannon" .. arg)
+		data.coins -= price
+		data.cannon[arg] = lvl + 1
+		Analytics.event(player, "Upgrade", lvl + 1, { upgrade = "Cannon" .. arg })
+		DataService.changed(player)
+		return true, def.name .. " level " .. (lvl + 1) .. "!"
+	end,
+	-- the redo's RANK UP vendor: one more sea in range
+	RankUp = function(player)
+		local data = DataService.get(player)
+		if not data then
+			return false, nil
+		end
+		local rank = data.rank or 1
+		local block = Stats.rankBlock(rank, data.bestDepth, data.coins)
+		if block == "max" then
+			return false, "You are the top rank!"
+		elseif block == "depth" then
+			return false, "Battle to depth " .. Stats.rankNeedDepth(rank) .. " first"
+		elseif block == "coins" then
+			return false, "Not enough coins! Battle to earn more"
+		end
+		data.coins -= Stats.rankCost(rank)
+		data.rank = rank + 1
+		Analytics.event(player, "RankUp", rank + 1)
+		DataService.changed(player)
+		local sea = Config.SEAS[Stats.rankCap(rank + 1)]
+		Remotes.event("Announce"):FireAllClients(player.DisplayName .. " ranked up to " .. Stats.rankTitle(rank + 1) .. "!", Color3.fromRGB(190, 130, 255))
+		return true, "Your cannon reaches " .. (if sea then sea.name else "further") .. "!"
+	end,
+	-- lock / unlock a monster (locked ones are never sold by SELL ALL)
+	Lock = function(player, arg)
+		local data = DataService.get(player)
+		local m = data and typeof(arg) == "string" and data.monsters[arg]
+		if not m then
+			return false, nil
+		end
+		m.locked = if m.locked then nil else true
+		DataService.changed(player)
+		return true, if m.locked then "Locked" else "Unlocked"
+	end,
+	-- SELL ALL of one star level: skips your team and locked monsters
+	SellStars = function(player, arg)
+		local data = DataService.get(player)
+		if not data or typeof(arg) ~= "number" then
+			return false, nil
+		end
+		local before, sold = data.coins, 0
+		local uids = {}
+		for uid, m in data.monsters do
+			if m.stars == arg and not m.locked and not table.find(data.team, uid) then
+				table.insert(uids, uid)
+			end
+		end
+		for _, uid in uids do
+			if FarmService.sellMonster(player, uid) then
+				sold += 1
+			end
+		end
+		if sold == 0 then
+			return false, "Nothing to sell (team and locked monsters are kept)"
+		end
+		return true, "Sold " .. sold .. " for " .. Format.abbrev(data.coins - before) .. " coins"
 	end,
 	Daily = function(player)
 		return ExtrasService.claimDaily(player)

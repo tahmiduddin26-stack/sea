@@ -24,8 +24,11 @@ local EVENTS = {
 	"Crates", -- S->all live crates + cannon shots (server/CrateService)
 	"Drip", -- S->C (id, name, blurb) a new activity just opened (server/DripService)
 	"Tap", -- C->S ("tap" | "super") tap-to-help in your own fight (server/BattleService)
+	"Manning", -- C->S (on) you stepped up to / left your cliff cannon (server/LaneService: the cannon deploys)
+	"Lane", -- S->all (kind, payload) the redo's lane: "leaps" (new leap records), "shot" (someone fired a net) (server/LaneService)
 }
 local FUNCTIONS = {
+	"NetFire", -- C->S (leapId?, aimPos) fire your bow's net cannon -> result table (server/LaneService)
 	"Action", -- C->S (name, arg) -> ok, message. Fight, Retreat, Speed, Fuse, Skip, Upgrade, BuyNest, Code, UnlockFloor
 }
 
